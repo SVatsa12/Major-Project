@@ -123,26 +123,39 @@ def get_matrix():
     df = pd.read_csv(matrix_file)
     return clean_matrix_records(df)
 
+def per_class_f1(classification_report):
+    """Per-class F1 from a sklearn classification_report text block."""
+    scores = {}
+    for line in classification_report.splitlines():
+        for cls in ("Not Addressed", "Partially Compliant", "Compliant"):
+            if line.strip().startswith(cls + " "):
+                scores[cls] = float(line.split()[-2])
+    return scores
+
 @app.get("/api/metrics")
 def get_metrics():
+    # models/baseline/eval_test.json: 5-fold CV results (keys are mean_macro_f1 / mean_accuracy)
     baseline_eval_path = MODELS_DIR / "eval_test.json"
-    baseline = {}
-    if baseline_eval_path.exists():
-        with open(baseline_eval_path, "r", encoding="utf-8") as f:
-            baseline = json.load(f)
+    if not baseline_eval_path.exists():
+        raise HTTPException(status_code=404, detail=f"{baseline_eval_path} not found.")
+    with open(baseline_eval_path, "r", encoding="utf-8") as f:
+        baseline = json.load(f)
 
+    metrics = {
+        "accuracy": baseline["mean_accuracy"],
+        "macro_f1": baseline["mean_macro_f1"],
+        "macro_f1_std": baseline.get("std_macro_f1"),
+        "per_class_f1": per_class_f1(baseline.get("classification_report", "")),
+        "evaluation": baseline.get("evaluation_method"),
+        "n_clauses": baseline.get("total_clauses_evaluated"),
+    }
     return {
         "primary_model": {
-            "name": "TF-IDF + Balanced Logistic Regression",
-            "accuracy": baseline.get("accuracy", 0.8879),
-            "macro_f1": baseline.get("macro_f1", 0.4895),
-            "type": "Trained from scratch (Zero pre-trained transformer checkpoints)"
+            "name": "MiniLM-L6-v2 + 8 Actionability Features",
+            "architecture": baseline.get("architecture"),
+            **metrics,
         },
-        "baseline": {
-            "accuracy": baseline.get("accuracy", 0.8879),
-            "macro_f1": baseline.get("macro_f1", 0.4895),
-            "status": "Active Production"
-        }
+        "baseline": {**metrics, "status": "Active Production"},
     }
 
 @app.post("/api/predict")

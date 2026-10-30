@@ -165,13 +165,13 @@ export default function App() {
       icon: <Gavel size={18} />, accent: "var(--saffron)", accentDim: "var(--saffron-dim)",
     },
     {
-      label: "Production Macro-F1", value: metrics ? metrics.baseline.macro_f1.toFixed(4) : "0.4895",
-      sub: "TF-IDF + LogReg · target ≥ 0.50",
+      label: "Production Macro-F1", value: metrics ? metrics.baseline.macro_f1.toFixed(4) : "0.8035",
+      sub: "MiniLM-L6-v2 + 8 features · 5-Fold CV",
       icon: <Activity size={18} />, accent: "var(--jade)", accentDim: "var(--jade-dim)",
     },
     {
-      label: "Baseline Test Accuracy", value: metrics ? `${(metrics.baseline.accuracy * 100).toFixed(1)}%` : "88.8%",
-      sub: "116 test clauses",
+      label: "Model Accuracy", value: metrics ? `${(metrics.baseline.accuracy * 100).toFixed(2)}%` : "91.04%",
+      sub: "392 features · 826 clauses",
       icon: <Zap size={18} />, accent: "var(--jade)", accentDim: "var(--jade-dim)",
     },
   ];
@@ -587,17 +587,17 @@ export default function App() {
                 background: "linear-gradient(90deg, transparent, var(--jade), transparent)" }} />
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24 }}>
                 <div>
-                  <div className="section-title" style={{ marginBottom: 4 }}>TF-IDF + Logistic Regression</div>
-                  <div style={{ fontSize: 12, color: "var(--text-3)" }}>Production baseline model · Trained on 771 labelled privacy clauses</div>
+                  <div className="section-title" style={{ marginBottom: 4 }}>{metrics ? metrics.primary_model.name : "MiniLM-L6-v2 + 8 Actionability Features"}</div>
+                  <div style={{ fontSize: 12, color: "var(--text-3)" }}>Production baseline model · 5-fold cross-validation on {metrics ? metrics.baseline.n_clauses : 826} labelled privacy clauses</div>
                 </div>
                 <span className="badge badge-success">● PRODUCTION</span>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 14 }}>
                 {[
-                  { label: "Test Accuracy",    value: "88.8%",  color: "var(--jade)",    sub: "116 test clauses"       },
-                  { label: "Macro-F1",          value: "0.4895", color: "var(--indigo)",  sub: "target ≥ 0.50"         },
-                  { label: "F1 Not Addressed",  value: "0.94",   color: "var(--jade)",    sub: "highest class F1"       },
-                  { label: "F1 Partially Compliant", value: "0.53", color: "var(--saffron)", sub: "mid-range class"    },
+                  { label: "CV Accuracy",       value: metrics ? `${(metrics.baseline.accuracy * 100).toFixed(2)}%` : "91.04%", color: "var(--jade)", sub: "5-fold mean" },
+                  { label: "Macro-F1",          value: metrics ? metrics.baseline.macro_f1.toFixed(4) : "0.8035", color: "var(--indigo)", sub: metrics && metrics.baseline.macro_f1_std != null ? `± ${metrics.baseline.macro_f1_std.toFixed(4)} across folds` : "± 0.0146 across folds" },
+                  { label: "F1 Not Addressed",  value: metrics ? metrics.baseline.per_class_f1["Not Addressed"].toFixed(4) : "0.9863", color: "var(--jade)", sub: "highest class F1" },
+                  { label: "F1 Partially Compliant", value: metrics ? metrics.baseline.per_class_f1["Partially Compliant"].toFixed(4) : "0.7713", color: "var(--saffron)", sub: `F1 Compliant ${metrics ? metrics.baseline.per_class_f1["Compliant"].toFixed(4) : "0.6561"}` },
                 ].map((m, i) => (
                   <div key={i} style={{ background: "rgba(255,255,255,0.03)", borderRadius: 10,
                     padding: "16px 18px", border: "1px solid rgba(255,255,255,0.06)" }}>
@@ -627,7 +627,7 @@ export default function App() {
       }}>
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           <div style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--jade)" }} />
-          <span>Production · TF-IDF + LogReg · Macro-F1 <strong style={{ color: "var(--text-2)" }}>0.4895</strong></span>
+          <span>Production · MiniLM-L6-v2 + 8 features · Macro-F1 <strong style={{ color: "var(--text-2)" }}>{metrics ? metrics.baseline.macro_f1.toFixed(4) : "0.8035"}</strong></span>
         </div>
         <span>Taxonomy v38 · 35 in-scope · Corpus 771 clauses</span>
       </footer>
