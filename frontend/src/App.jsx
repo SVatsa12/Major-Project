@@ -201,9 +201,8 @@ export default function App() {
           </div>
           <div>
             <div style={{ fontSize: 14, fontWeight: 700, fontFamily: "var(--font-display)", letterSpacing: "-0.01em" }}>
-              DPDP Compliance
+              Regulatory policy verification of social media application using LLMs
             </div>
-            <div style={{ fontSize: 10, color: "var(--text-3)", letterSpacing: "0.04em" }}>AUDIT INTELLIGENCE PLATFORM</div>
           </div>
 
           {/* live badge */}
