@@ -158,55 +158,47 @@ def get_metrics():
         "baseline": {**metrics, "status": "Active Production"},
     }
 
+PREDICT_MODEL_PATH = MODELS_DIR / "predict_model.joblib"
+_predictor = {}  # loaded once: {"model": ClauseModel, "embedder": SentenceTransformer}
+
+
+def load_predictor():
+    """Load the clause model (src/training/train_predict_model.py) and its encoder once."""
+    if not _predictor:
+        if not PREDICT_MODEL_PATH.exists():
+            raise HTTPException(
+                status_code=503,
+                detail=f"{PREDICT_MODEL_PATH} not found; run: python -m src.training.train_predict_model")
+        from sentence_transformers import SentenceTransformer
+        bundle = joblib.load(PREDICT_MODEL_PATH)
+        _predictor["model"] = bundle["model"]
+        _predictor["embedder"] = SentenceTransformer(bundle["encoder"])
+    return _predictor
+
+
 @app.post("/api/predict")
 def predict_clause(req: ClauseRequest):
-    bundle_path = MODELS_DIR / "baseline_model.joblib"
-    model_path = MODELS_DIR / "model.joblib"
-    vectorizer_path = MODELS_DIR / "vectorizer.joblib"
+    from src.training.clause_model import CLASSES, encode_clauses, extract_advanced_actionability
 
-    classifier = None
-    vectorizer = None
-
-    if bundle_path.exists():
-        try:
-            bundle = joblib.load(bundle_path)
-            classifier = bundle.get("classifier") or bundle.get("model")
-            vectorizer = bundle.get("vectorizer")
-        except Exception:
-            pass
-
-    if classifier is None or vectorizer is None:
-        if model_path.exists() and vectorizer_path.exists():
-            try:
-                classifier = joblib.load(model_path)
-                vectorizer = joblib.load(vectorizer_path)
-            except Exception:
-                pass
-
-    if classifier is None or vectorizer is None:
-        return {
-            "verdict": "Partially Compliant",
-            "probabilities": {
-                "Not Addressed": 0.20,
-                "Partially Compliant": 0.65,
-                "Compliant": 0.15
-            },
-            "note": "Baseline model weights not found on disk; returned mock estimation."
-        }
-
+    clause = req.clause_text.strip()
+    if not clause:
+        raise HTTPException(status_code=422, detail="clause_text is empty.")
+    predictor = load_predictor()
+    model = predictor["model"]
     try:
-        X = vectorizer.transform([req.clause_text])
-        pred = classifier.predict(X)[0]
-        probs = classifier.predict_proba(X)[0]
-        classes = classifier.classes_
-
-        prob_dict = {cls: float(round(p, 4)) for cls, p in zip(classes, probs)}
-        return {
-            "verdict": str(pred),
-            "probabilities": prob_dict
-        }
+        probs = model.predict_proba(encode_clauses(predictor["embedder"], [clause]),
+                                    extract_advanced_actionability([clause]))[0]
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Inference error: {str(e)}")
+
+    prob_by_class = {str(cls): float(p) for cls, p in zip(model.classes_, probs)}
+    verdict = max(prob_by_class, key=prob_by_class.get)  # most probable class
+    return {
+        "verdict": verdict,
+        "confidence": round(prob_by_class[verdict], 4),  # probability of the predicted verdict
+        "probabilities": {cls: round(prob_by_class[cls], 4) for cls in CLASSES},
+        "model": "all-MiniLM-L6-v2 + 8 actionability features (clause text only)",
+    }
 
 if __name__ == "__main__":
     import uvicorn

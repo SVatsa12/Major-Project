@@ -1,0 +1,41 @@
+{
+  "model": "all-MiniLM-L6-v2 (clause text) + 8 actionability features, LogisticRegression C=0.5 balanced, argmax",
+  "input": "clause_text only (no LLM-chosen rule)",
+  "evaluation_method": "Stratified 5-Fold CV (shuffle, random_state=42), fit on training folds only",
+  "total_clauses_evaluated": 826,
+  "mean_macro_f1": 0.6173,
+  "std_macro_f1": 0.0146,
+  "mean_accuracy": 0.7276,
+  "fold_macro_f1s": [
+    0.6182,
+    0.6064,
+    0.6422,
+    0.5993,
+    0.6203
+  ],
+  "confusion_matrix": {
+    "labels": [
+      "Not Addressed",
+      "Partially Compliant",
+      "Compliant"
+    ],
+    "counts": [
+      [
+        467,
+        89,
+        30
+      ],
+      [
+        43,
+        68,
+        32
+      ],
+      [
+        5,
+        26,
+        66
+      ]
+    ]
+  },
+  "classification_report": "                     precision    recall  f1-score   support\n\n      Not Addressed     0.9068    0.7969    0.8483       586\nPartially Compliant     0.3716    0.4755    0.4172       143\n          Compliant     0.5156    0.6804    0.5867        97\n\n           accuracy                         0.7276       826\n          macro avg     0.5980    0.6510    0.6174       826\n       weighted avg     0.7682    0.7276    0.7430       826\n"
+}
