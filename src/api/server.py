@@ -3,16 +3,41 @@ src/api/server.py
 FastAPI backend with normalized keys and automated final % computation
 to ensure frontend tables and gauges render non-zero values.
 """
+from contextlib import asynccontextmanager
 from pathlib import Path
 import json
-import joblib
+import logging
 import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-app = FastAPI(title="DPDP Statutory Compliance API", version="1.0.0")
+from src.inference import predictor as predictor_mod
+
+log = logging.getLogger(__name__)
+
+# /api/predict model files; module-level so tests can point them elsewhere before startup
+PREDICT_MODEL_PATH = predictor_mod.MODEL_PATH
+PREDICT_GATE_PATH = predictor_mod.GATE_PATH
+_predictor = None          # Predictor, loaded once at startup
+_predictor_error = None    # reason it could not be loaded
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    global _predictor, _predictor_error
+    _predictor, _predictor_error = None, None
+    try:
+        _predictor = predictor_mod.Predictor(PREDICT_MODEL_PATH, PREDICT_GATE_PATH)
+    except Exception as exc:  # the other endpoints keep working; /api/predict answers 503
+        _predictor_error = str(exc)
+        log.error("predict model not loaded: %s", exc)
+    yield
+    _predictor = None
+
+
+app = FastAPI(title="DPDP Statutory Compliance API", version="1.0.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -27,7 +52,8 @@ REPORTS_DIR = PROJECT_ROOT / "reports"
 MODELS_DIR = PROJECT_ROOT / "models" / "baseline"
 
 class ClauseRequest(BaseModel):
-    clause_text: str
+    clause_text: str = Field(..., min_length=20, max_length=5000)
+    app_name: str = "Platform"
 
 def clean_matrix_records(df: pd.DataFrame) -> list[dict]:
     """
@@ -160,53 +186,13 @@ def get_metrics():
 
 @app.post("/api/predict")
 def predict_clause(req: ClauseRequest):
-    bundle_path = MODELS_DIR / "baseline_model.joblib"
-    model_path = MODELS_DIR / "model.joblib"
-    vectorizer_path = MODELS_DIR / "vectorizer.joblib"
-
-    classifier = None
-    vectorizer = None
-
-    if bundle_path.exists():
-        try:
-            bundle = joblib.load(bundle_path)
-            classifier = bundle.get("classifier") or bundle.get("model")
-            vectorizer = bundle.get("vectorizer")
-        except Exception:
-            pass
-
-    if classifier is None or vectorizer is None:
-        if model_path.exists() and vectorizer_path.exists():
-            try:
-                classifier = joblib.load(model_path)
-                vectorizer = joblib.load(vectorizer_path)
-            except Exception:
-                pass
-
-    if classifier is None or vectorizer is None:
-        return {
-            "verdict": "Partially Compliant",
-            "probabilities": {
-                "Not Addressed": 0.20,
-                "Partially Compliant": 0.65,
-                "Compliant": 0.15
-            },
-            "note": "Baseline model weights not found on disk; returned mock estimation."
-        }
-
+    if _predictor is None:
+        raise HTTPException(status_code=503,
+                            detail=f"Prediction model unavailable: {_predictor_error or 'not loaded'}")
     try:
-        X = vectorizer.transform([req.clause_text])
-        pred = classifier.predict(X)[0]
-        probs = classifier.predict_proba(X)[0]
-        classes = classifier.classes_
-
-        prob_dict = {cls: float(round(p, 4)) for cls, p in zip(classes, probs)}
-        return {
-            "verdict": str(pred),
-            "probabilities": prob_dict
-        }
+        return _predictor.predict(req.clause_text, (req.app_name or "Platform").strip() or "Platform")
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Inference error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Inference error: {e}")
 
 if __name__ == "__main__":
     import uvicorn

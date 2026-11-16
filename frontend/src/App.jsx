@@ -37,13 +37,16 @@ const PLATFORM_COLORS = {
 
 const PLATFORM_INITIALS = (name) => name.slice(0, 2).toUpperCase();
 
-const mockPredict = (text) => {
-  const lower = text.toLowerCase();
-  if (lower.includes("delet") || lower.includes("erase") || lower.includes("remove"))
-    return { verdict: "Compliant",         confidence: 0.92, rule: "DPDP_ACT-0047", category: "Data Retention & Erasure" };
-  if (lower.includes("may") || lower.includes("certain") || lower.includes("as needed"))
-    return { verdict: "Partially Compliant", confidence: 0.68, rule: "DPDP_RUL-0227", category: "Transparency" };
-  return { verdict: "Not Addressed", confidence: 0.78, rule: null, category: null };
+const VERDICT_COLORS = {
+  "Compliant": "var(--jade)", "Partially Compliant": "var(--saffron)", "Not Addressed": "var(--rose)",
+};
+
+/* FastAPI error body -> readable text (422 detail is a list of validation errors) */
+const apiErrorText = (status, body) => {
+  const d = body && body.detail;
+  if (Array.isArray(d)) return d.map(e => e.msg || JSON.stringify(e)).join("; ");
+  if (typeof d === "string") return d;
+  return `Request failed (HTTP ${status})`;
 };
 
 /* ─────────────────────────────────────────
@@ -100,6 +103,7 @@ export default function App() {
   const [matrix, setMatrix] = useState(FALLBACK_MATRIX);
   const [metrics, setMetrics] = useState(null);
   const [prediction, setPrediction] = useState(null);
+  const [predictError, setPredictError] = useState(null);
   const [clauseInput, setClauseInput] = useState(PREDICT_SAMPLES.compliant);
   const [loading, setLoading] = useState(false);
 
@@ -126,20 +130,26 @@ export default function App() {
 
   const handleAnalyze = async () => {
     setLoading(true);
+    setPrediction(null);
+    setPredictError(null);
     try {
       const res = await fetch("http://localhost:8000/api/predict", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ clause_text: clauseInput }),
       });
-      setPrediction(await res.json());
-    } catch {
-      setPrediction(mockPredict(clauseInput));
+      const body = await res.json().catch(() => null);
+      if (!res.ok) setPredictError(apiErrorText(res.status, body));
+      else setPrediction(body);
+    } catch (e) {
+      setPredictError(`Could not reach the API at localhost:8000 (${e.message}).`);
     }
     setLoading(false);
   };
 
-  const doPredictSample = (key) => { setClauseInput(PREDICT_SAMPLES[key]); setPrediction(null); };
+  const doPredictSample = (key) => {
+    setClauseInput(PREDICT_SAMPLES[key]); setPrediction(null); setPredictError(null);
+  };
 
   const meanAct    = matrix.reduce((s, r) => s + r.dpdpAct2023,   0) / matrix.length;
   const meanRules  = matrix.reduce((s, r) => s + r.dpdpRules2025, 0) / matrix.length;
@@ -520,12 +530,19 @@ export default function App() {
             {/* Result */}
             <div className="card" style={{ padding: 24 }}>
               <div className="section-title">Classification Result</div>
-              {prediction ? (() => {
+              {predictError ? (
+                <div role="alert" style={{ background: "var(--rose-dim)", border: "1px solid rgba(245,101,101,0.3)",
+                  borderRadius: 10, padding: "14px 16px", color: "var(--rose)", fontSize: 13, lineHeight: 1.5 }}>
+                  <div style={{ fontSize: 10, letterSpacing: "0.1em", fontWeight: 700, marginBottom: 6 }}>API ERROR</div>
+                  {predictError}
+                </div>
+              ) : prediction ? (() => {
                 const isCompliant  = prediction.verdict === "Compliant";
                 const isPartial    = prediction.verdict === "Partially Compliant";
                 const accent = isCompliant ? "var(--jade)" : isPartial ? "var(--saffron)" : "var(--rose)";
                 const accentDim = isCompliant ? "var(--jade-dim)" : isPartial ? "var(--saffron-dim)" : "var(--rose-dim)";
-                const confPct = ((prediction.confidence || 0) * 100).toFixed(0);
+                const rule = prediction.matched_rule;
+                const gate = prediction.gate || {};
                 return (
                   <div>
                     {/* Verdict banner */}
@@ -539,30 +556,58 @@ export default function App() {
                       </div>
                     </div>
 
-                    {/* Confidence */}
-                    <div style={{ marginBottom: 16 }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
-                        <span style={{ fontSize: 11, color: "var(--text-3)", fontWeight: 600, letterSpacing: "0.04em" }}>CONFIDENCE</span>
-                        <span style={{ fontSize: 13, fontWeight: 700, color: accent, fontVariantNumeric: "tabular-nums" }}>{confPct}%</span>
+                    {/* Class probabilities */}
+                    <div style={{ marginBottom: 18 }}>
+                      <div style={{ fontSize: 10, color: "var(--text-3)", letterSpacing: "0.06em", fontWeight: 700, marginBottom: 10 }}>
+                        PROBABILITIES
                       </div>
-                      <div style={{ height: 8, background: "rgba(255,255,255,0.06)", borderRadius: 4, overflow: "hidden" }}>
-                        <div style={{ width: `${confPct}%`, height: "100%",
-                          background: `linear-gradient(90deg,${accent}88,${accent})`, borderRadius: 4,
-                          transition: "width 1s cubic-bezier(0.22,1,0.36,1)" }} />
-                      </div>
+                      {["Compliant", "Partially Compliant", "Not Addressed"].map(cls => {
+                        const p = (prediction.probabilities?.[cls] ?? 0) * 100;
+                        const col = VERDICT_COLORS[cls];
+                        return (
+                          <div key={cls} style={{ marginBottom: 9 }}>
+                            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+                              <span style={{ fontSize: 12, color: cls === prediction.verdict ? "var(--text-1)" : "var(--text-2)",
+                                fontWeight: cls === prediction.verdict ? 700 : 500 }}>{cls}</span>
+                              <span style={{ fontSize: 12, fontWeight: 700, color: col, fontVariantNumeric: "tabular-nums" }}>{p.toFixed(1)}%</span>
+                            </div>
+                            <div style={{ height: 7, background: "rgba(255,255,255,0.06)", borderRadius: 4, overflow: "hidden" }}>
+                              <div style={{ width: `${p}%`, height: "100%", background: col, borderRadius: 4,
+                                transition: "width 1s cubic-bezier(0.22,1,0.36,1)" }} />
+                            </div>
+                          </div>
+                        );
+                      })}
+                      {prediction.thresholds && (
+                        <div style={{ fontSize: 11, color: "var(--text-3)", marginTop: 6 }}>
+                          Decision: Compliant if p ≥ {prediction.thresholds.compliant}, else Partial if p ≥ {prediction.thresholds.partial}
+                        </div>
+                      )}
                     </div>
 
                     {/* Rule match */}
-                    {prediction.rule && (
-                      <div style={{ background: "rgba(255,255,255,0.03)", borderRadius: 8, padding: "12px 14px",
-                        border: "1px solid rgba(255,255,255,0.06)" }}>
-                        <div style={{ fontSize: 10, color: "var(--text-3)", letterSpacing: "0.06em", fontWeight: 700, marginBottom: 6 }}>
-                          MATCHED RULE
-                        </div>
-                        <div style={{ fontSize: 14, fontWeight: 700, color: "var(--indigo)", marginBottom: 4 }}>{prediction.rule}</div>
-                        <div style={{ fontSize: 12, color: "var(--text-2)" }}>{prediction.category}</div>
+                    <div style={{ background: "rgba(255,255,255,0.03)", borderRadius: 8, padding: "12px 14px",
+                      border: "1px solid rgba(255,255,255,0.06)" }}>
+                      <div style={{ fontSize: 10, color: "var(--text-3)", letterSpacing: "0.06em", fontWeight: 700, marginBottom: 6 }}>
+                        MATCHED RULE
                       </div>
-                    )}
+                      {rule ? (
+                        <>
+                          <div style={{ fontSize: 14, fontWeight: 700, color: "var(--indigo)", marginBottom: 4 }}>
+                            {rule.act} · {rule.category}
+                          </div>
+                          <div style={{ fontSize: 12, color: "var(--text-2)", lineHeight: 1.5 }}>{rule.requirement}</div>
+                          <div style={{ fontSize: 11, color: "var(--text-3)", marginTop: 4 }}>{rule.taxonomy_id}</div>
+                        </>
+                      ) : (
+                        <div style={{ fontSize: 13, color: "var(--text-2)" }}>No specific rule matched</div>
+                      )}
+                      {typeof gate.score === "number" && (
+                        <div style={{ fontSize: 11, color: "var(--text-3)", marginTop: 8, fontVariantNumeric: "tabular-nums" }}>
+                          Gate score {gate.score.toFixed(3)} (threshold {Number(gate.threshold).toFixed(3)}, {gate.passed ? "passed" : "not passed"})
+                        </div>
+                      )}
+                    </div>
                   </div>
                 );
               })() : (
