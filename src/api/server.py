@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 import json
 import logging
+import threading
 import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException
@@ -19,20 +20,29 @@ log = logging.getLogger(__name__)
 
 # /api/predict model files; module-level so tests can point them elsewhere before startup
 PREDICT_MODEL_PATH = predictor_mod.MODEL_PATH
-PREDICT_GATE_PATH = predictor_mod.GATE_PATH
-_predictor = None          # Predictor, loaded once at startup
-_predictor_error = None    # reason it could not be loaded
+PREDICT_GATE_PATH = predictor_mod.GATE_V2_PATH   # gate v2 is the default
+_predictor = None            # Predictor, loaded once per process start
+_predictor_error = None      # reason it could not be loaded
+_predictor_status = "loading"   # "loading" | "ready" | "error"
+
+
+def _load_predictor(model_path, gate_path):
+    global _predictor, _predictor_error, _predictor_status
+    try:
+        p = predictor_mod.Predictor(model_path, gate_path)
+        _predictor, _predictor_status = p, "ready"
+    except Exception as exc:  # the other endpoints keep working; /api/predict answers 503
+        _predictor_error, _predictor_status = str(exc), "error"
+        log.error("predict model not loaded: %s", exc)
 
 
 @asynccontextmanager
 async def lifespan(_app):
-    global _predictor, _predictor_error
-    _predictor, _predictor_error = None, None
-    try:
-        _predictor = predictor_mod.Predictor(PREDICT_MODEL_PATH, PREDICT_GATE_PATH)
-    except Exception as exc:  # the other endpoints keep working; /api/predict answers 503
-        _predictor_error = str(exc)
-        log.error("predict model not loaded: %s", exc)
+    """Start loading the model in the background so the API (and /api/health) answer immediately."""
+    global _predictor, _predictor_error, _predictor_status
+    _predictor, _predictor_error, _predictor_status = None, None, "loading"
+    threading.Thread(target=_load_predictor, args=(PREDICT_MODEL_PATH, PREDICT_GATE_PATH),
+                     name="load-predictor", daemon=True).start()
     yield
     _predictor = None
 
@@ -184,8 +194,18 @@ def get_metrics():
         "baseline": {**metrics, "status": "Active Production"},
     }
 
+@app.get("/api/health")
+def health():
+    detail = {"loading": "Loading the prediction model…",
+              "ready": f"{predictor_mod.MODEL_LABEL}; gate {_predictor.gate_type if _predictor else ''}".strip(),
+              "error": f"Prediction model unavailable: {_predictor_error}"}[_predictor_status]
+    return {"status": _predictor_status, "detail": detail}
+
+
 @app.post("/api/predict")
 def predict_clause(req: ClauseRequest):
+    if _predictor_status == "loading":
+        raise HTTPException(status_code=503, detail="Prediction model is still loading; try again shortly.")
     if _predictor is None:
         raise HTTPException(status_code=503,
                             detail=f"Prediction model unavailable: {_predictor_error or 'not loaded'}")

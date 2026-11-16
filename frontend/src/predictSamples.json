@@ -1,0 +1,29 @@
+{
+  "compliant": {
+    "label": "Compliant",
+    "clause_id": "S001822",
+    "app_name": "WhatsApp",
+    "source_document": "WhatsApp Business Data Processing Terms",
+    "text": "e. WhatsApp will notify you without undue delay of the discovery by WhatsApp of any Personal Information Breach;",
+    "tried": 6,
+    "pool": 40
+  },
+  "partial": {
+    "label": "Partially Compliant",
+    "clause_id": "S002225",
+    "app_name": "WhatsApp",
+    "source_document": "WhatsappBusinessTermsOfService",
+    "text": "• You must respect all requests (either on or off WhatsApp) by a person to block, discontinue, or otherwise opt out of communications from you via WhatsApp, including removing that person from your contacts list. Do not confuse, deceive, defraud, mislead, spam, or surprise people with your communications.",
+    "tried": 1,
+    "pool": 97
+  },
+  "not_addressed": {
+    "label": "Not Addressed",
+    "clause_id": "S001192",
+    "app_name": "Snapchat",
+    "source_document": "Snap_Privacy Policy",
+    "text": "Public. Most of the features on Snapchat are private and for Friends only, but we also offer features that allow you to create and share public content to showcase your best Snaps to the world, such as Spotlight, Snap Map, or your Public Profile. When you do this, those Snaps may also be discoverable outside of Snapchat, for example on the web. Some information, like your username and Bitmoji, are visible to the public. Learn more.",
+    "tried": 1,
+    "pool": 404
+  }
+}

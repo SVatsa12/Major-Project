@@ -4,6 +4,8 @@ import {
   Cpu, ChevronRight, Zap, BarChart2, BookOpen, Search
 } from "lucide-react";
 import "./index.css";
+/* Real clauses from corpus/labeled_clauses_bootstrap.csv (src/inference/pick_demo_samples.py) */
+import PREDICT_SAMPLES from "./predictSamples.json";
 
 /* ─────────────────────────────────────────
    DATA
@@ -17,11 +19,8 @@ const FALLBACK_MATRIX = [
   { platform: "Meta",      dpdpAct2023:  3.1, dpdpRules2025:  3.3, itAct2000: 14.3, final:  6.9 },
 ];
 
-const PREDICT_SAMPLES = {
-  compliant: "We have implemented a comprehensive data deletion policy. Upon user request or account deletion, all personal data is securely erased within 30 days, with no backups retained.",
-  vague:     "We may retain certain information for operational purposes as needed for service provision.",
-  irrelevant:"Our mobile app is available for iOS 14.5 and later. Download from the App Store today.",
-};
+const SAMPLE_ORDER = ["compliant", "partial", "not_addressed"];
+const API = "http://localhost:8000";
 
 const REGULATORY_GAPS = [
   { label: "Breach notification",               detail: "addressed by 1 of 6 platforms",        severity: "high"   },
@@ -104,7 +103,29 @@ export default function App() {
   const [metrics, setMetrics] = useState(null);
   const [prediction, setPrediction] = useState(null);
   const [predictError, setPredictError] = useState(null);
-  const [clauseInput, setClauseInput] = useState(PREDICT_SAMPLES.compliant);
+  const [clauseInput, setClauseInput] = useState(PREDICT_SAMPLES.compliant.text);
+  const [sampleKey, setSampleKey] = useState("compliant");   // which demo sample is loaded (null after edits)
+  const [health, setHealth] = useState({ status: "loading", detail: "Connecting to the API…" });
+
+  /* Poll /api/health until the prediction model is ready (or failed to load) */
+  useEffect(() => {
+    let stopped = false, timer;
+    const poll = async () => {
+      try {
+        const res = await fetch(`${API}/api/health`);
+        const h = await res.json();
+        if (stopped) return;
+        setHealth(h);
+        if (h.status === "loading") timer = setTimeout(poll, 1500);
+      } catch {
+        if (stopped) return;
+        setHealth({ status: "loading", detail: "Waiting for the API at localhost:8000…" });
+        timer = setTimeout(poll, 2500);
+      }
+    };
+    poll();
+    return () => { stopped = true; clearTimeout(timer); };
+  }, []);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -136,7 +157,10 @@ export default function App() {
       const res = await fetch("http://localhost:8000/api/predict", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ clause_text: clauseInput }),
+        body: JSON.stringify({
+          clause_text: clauseInput,
+          app_name: sampleKey ? PREDICT_SAMPLES[sampleKey].app_name : "Platform",
+        }),
       });
       const body = await res.json().catch(() => null);
       if (!res.ok) setPredictError(apiErrorText(res.status, body));
@@ -148,8 +172,9 @@ export default function App() {
   };
 
   const doPredictSample = (key) => {
-    setClauseInput(PREDICT_SAMPLES[key]); setPrediction(null); setPredictError(null);
+    setClauseInput(PREDICT_SAMPLES[key].text); setSampleKey(key); setPrediction(null); setPredictError(null);
   };
+  const modelReady = health.status === "ready";
 
   const meanAct    = matrix.reduce((s, r) => s + r.dpdpAct2023,   0) / matrix.length;
   const meanRules  = matrix.reduce((s, r) => s + r.dpdpRules2025, 0) / matrix.length;
@@ -512,18 +537,38 @@ export default function App() {
               <textarea
                 className="clause-input"
                 value={clauseInput}
-                onChange={e => setClauseInput(e.target.value)}
+                onChange={e => { setClauseInput(e.target.value); setSampleKey(null); }}
                 placeholder="Paste a privacy policy clause here..."
               />
-              <button className="btn-primary" onClick={handleAnalyze} disabled={loading} style={{ marginTop: 14 }}>
-                {loading ? "Analyzing…" : "Analyze Clause →"}
+              <button className="btn-primary" onClick={handleAnalyze} disabled={loading || !modelReady}
+                style={{ marginTop: 14, opacity: modelReady ? 1 : 0.55, cursor: modelReady ? "pointer" : "not-allowed" }}>
+                {!modelReady ? (health.status === "error" ? "Model unavailable" : "Model loading…")
+                  : loading ? "Analyzing…" : "Analyze Clause →"}
               </button>
-              <div style={{ marginTop: 12, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-                <button className="btn-ghost" onClick={() => doPredictSample("compliant")}>Load: Compliant</button>
-                <button className="btn-ghost" onClick={() => doPredictSample("vague")}>Load: Vague</button>
-                <button className="btn-ghost" onClick={() => doPredictSample("irrelevant")} style={{ gridColumn: "1/-1" }}>
-                  Load: Irrelevant
-                </button>
+              {!modelReady && (
+                <div role="status" style={{ marginTop: 8, fontSize: 12,
+                  color: health.status === "error" ? "var(--rose)" : "var(--text-3)" }}>
+                  {health.detail}
+                </div>
+              )}
+              <div style={{ marginTop: 14, fontSize: 10, color: "var(--text-3)", letterSpacing: "0.06em", fontWeight: 700 }}>
+                REAL CLAUSES FROM THE LABELLED CORPUS
+              </div>
+              <div style={{ marginTop: 8, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8 }}>
+                {SAMPLE_ORDER.map(key => {
+                  const s = PREDICT_SAMPLES[key];
+                  return (
+                    <button key={key} className="btn-ghost" onClick={() => doPredictSample(key)}
+                      aria-pressed={sampleKey === key}
+                      style={{ textAlign: "left", height: "auto", padding: "8px 10px", lineHeight: 1.35,
+                        borderColor: sampleKey === key ? VERDICT_COLORS[s.label] : undefined }}>
+                      <div style={{ fontWeight: 700, color: VERDICT_COLORS[s.label] }}>Load: {s.label}</div>
+                      <div style={{ fontSize: 11, color: "var(--text-3)", marginTop: 2 }}>
+                        {s.app_name} · {s.source_document}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -602,9 +647,10 @@ export default function App() {
                       ) : (
                         <div style={{ fontSize: 13, color: "var(--text-2)" }}>No specific rule matched</div>
                       )}
-                      {typeof gate.score === "number" && (
+                      {typeof gate.probability === "number" && (
                         <div style={{ fontSize: 11, color: "var(--text-3)", marginTop: 8, fontVariantNumeric: "tabular-nums" }}>
-                          Gate score {gate.score.toFixed(3)} (threshold {Number(gate.threshold).toFixed(3)}, {gate.passed ? "passed" : "not passed"})
+                          {gate.type === "v2" ? "Rule gate P(addresses a rule)" : "Rule gate cosine"}{" "}
+                          {gate.probability.toFixed(3)} (threshold {Number(gate.threshold).toFixed(3)}, {gate.passed ? "passed" : "not passed"})
                         </div>
                       )}
                     </div>

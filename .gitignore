@@ -84,3 +84,9 @@ src/training/smoke_test.py
 !models/inlegalbert_classifier/calibrated_test_report.json
 !models/inlegalbert_classifier/confusion_matrix.png
 !models/inlegalbert_classifier/confusion_matrix.csv
+# Local experiment leftovers (embedding caches and run logs from the experiments branch)
+cache_embeddings/
+reports/experiments/embedding_cache/
+reports/expansion_pages/label.log
+reports/provisional_llm_v2/run.log
+reports/relabel_v2/run.log

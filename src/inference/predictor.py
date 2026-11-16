@@ -12,13 +12,19 @@ and the verdict uses the training decision rule:
   Compliant if p_compliant >= threshold_compliant, elif p_partial >= threshold_partial -> Partially
   Compliant, else Not Addressed.
 
-Rule gate. Training used each clause's labelled rule as the mandate and "General Policy" for every
-Not Addressed clause. A new clause has no label, so the mandate is chosen without an LLM:
-  1. candidates = select_candidate_rules(clause, taxonomy)   (deterministic keyword + semantic routing,
-                                                               src/labeling/label_policy_clauses.py)
-  2. score = max MiniLM cosine(clause, candidate.checkable_test)
-  3. score >= GATE threshold (models/predict_gate.json, from src/inference/calibrate_gate.py)
-       -> that candidate is the mandate; otherwise "General Policy" (as in training for NONE).
+Mandate choice. Training used each clause's labelled rule as the mandate and "General Policy" for every
+Not Addressed clause. A new clause has no label, so a gate decides whether it addresses any rule
+(no LLM call):
+
+  gate "v2" (default; models/predict_gate_v2.joblib, src/inference/train_gate.py)
+      LogisticRegression on [MiniLM(clause) | 8 actionability features | per-category keyword hits]
+      -> P(has rule); passed if P >= the CV-chosen threshold.
+  gate "cosine" (previous gate; models/predict_gate.json, src/inference/calibrate_gate.py)
+      max MiniLM cosine(clause, checkable_test) over select_candidate_rules candidates >= threshold.
+
+  If the gate passes, the mandate is the select_candidate_rules candidate with the highest cosine to its
+  checkable_test (v2: if there is no candidate, the best of all 38 rules by that cosine). Otherwise
+  the mandate is "General Policy", as in training for NONE.
 """
 
 from __future__ import annotations
@@ -42,11 +48,14 @@ from src.training.feature_extraction import extract_actionability_features  # no
 from src.training.train_classifier import build_context_texts  # noqa: E402
 
 MODEL_PATH = ROOT / "models" / "context_classifier.joblib"
-GATE_PATH = ROOT / "models" / "predict_gate.json"
+GATE_V2_PATH = ROOT / "models" / "predict_gate_v2.joblib"
+GATE_PATH = ROOT / "models" / "predict_gate.json"            # cosine gate (kept, not default)
 TAXONOMY_PATH = ROOT / "corpus" / "dpdp_taxonomy_final.json"
 MODEL_LABEL = "context_classifier (MiniLM + 8 actionability features + LR)"
 REQUIRED_KEYS = ("classifier", "scaler", "embedder_model_name", "feature_names", "context_format",
                  "threshold_compliant", "threshold_partial", "classes")
+GATE_V2_KEYS = ("model", "scaler", "threshold", "feature_spec")
+KEYWORD_CATEGORIES = sorted(lpc.CATEGORY_KEYWORD_MAP)
 NO_RULE = "NONE"
 
 
@@ -65,22 +74,66 @@ def load_taxonomy(path: Path = TAXONOMY_PATH) -> list[dict[str, Any]]:
 
 def encode(embedder, texts: list[str]) -> np.ndarray:
     """Same call as train_final_model.py (default batch size, normalised, numpy)."""
-    return embedder.encode(texts, show_progress_bar=False, convert_to_numpy=True, normalize_embeddings=True)
+    return embedder.encode(list(texts), show_progress_bar=False, convert_to_numpy=True, normalize_embeddings=True)
+
+
+# ---------------------------------------------------------------------------------------------------
+# Gate v2 features (shared by src/inference/train_gate.py and serving)
+# ---------------------------------------------------------------------------------------------------
+
+def keyword_hits(texts) -> np.ndarray:
+    """Per-category count of CATEGORY_KEYWORD_MAP keywords occurring (substring) in the lowercased text."""
+    out = np.zeros((len(texts), len(KEYWORD_CATEGORIES)), dtype=float)
+    for i, t in enumerate(texts):
+        low = str(t).lower()
+        for j, cat in enumerate(KEYWORD_CATEGORIES):
+            out[i, j] = sum(kw in low for kw in lpc.CATEGORY_KEYWORD_MAP[cat])
+    return out
+
+
+def gate_v2_features(embedder, texts) -> tuple[np.ndarray, np.ndarray]:
+    """(clause embedding [n, 384], handcrafted [n, 8 actionability + 10 keyword-category counts])."""
+    texts = [str(t) for t in texts]
+    hand = np.hstack([extract_actionability_features(np.array(texts, dtype=object)), keyword_hits(texts)])
+    return encode(embedder, texts), hand
+
+
+def gate_v2_matrix(emb: np.ndarray, hand: np.ndarray, scaler) -> np.ndarray:
+    return np.hstack([emb, scaler.transform(hand)])
+
+
+def feature_spec(embedder_name: str) -> dict:
+    return {"embedding": f"{embedder_name} on the clause text alone, normalize_embeddings=True",
+            "handcrafted": ["actionability:" + n for n in
+                            ("hedge_density", "action_verb_count", "has_ui_path", "has_contact_mechanism",
+                             "has_timeline_sla", "commitment_ratio", "clause_length_norm",
+                             "parental_verification_marker")]
+                           + ["keyword_hits:" + c for c in KEYWORD_CATEGORIES],
+            "keyword_hits": "count of label_policy_clauses.CATEGORY_KEYWORD_MAP keywords found as substrings "
+                            "of the lowercased clause",
+            "scaler": "StandardScaler on the handcrafted columns only; embedding unscaled",
+            "layout": "[embedding | scaled handcrafted]"}
 
 
 @dataclass
 class GateResult:
-    rule: dict[str, Any] | None   # best candidate (whether or not it passed)
-    score: float                  # best cosine, -1.0 if there were no candidates
+    type: str                     # "v2" or "cosine"
+    probability: float            # v2: P(has rule); cosine: best cosine score
+    threshold: float
     passed: bool
+    rule: dict[str, Any] | None   # mandate rule when passed, else None
 
     @property
     def taxonomy_id(self) -> str:
         return self.rule["taxonomy_id"] if (self.passed and self.rule) else NO_RULE
 
+    def as_dict(self) -> dict:
+        return {"type": self.type, "probability": self.probability, "threshold": self.threshold,
+                "passed": self.passed}
+
 
 class RuleGate:
-    """Picks the mandate rule for an unlabelled clause (no LLM)."""
+    """Rule choice by cosine; also the previous ("cosine") gate when a threshold is given."""
 
     def __init__(self, embedder, taxonomy: list[dict[str, Any]], threshold: float | None = None):
         self.embedder, self.taxonomy, self.threshold = embedder, taxonomy, threshold
@@ -89,10 +142,12 @@ class RuleGate:
         if lpc._taxonomy_embedder is None:
             lpc._taxonomy_embedder = embedder
         lpc._embed_taxonomy(taxonomy)
-        ids = [r["taxonomy_id"] for r in taxonomy]
-        self.test_vecs = dict(zip(ids, encode(embedder, [r["checkable_test"] for r in taxonomy])))
+        self.ids = [r["taxonomy_id"] for r in taxonomy]
+        self.test_mat = encode(embedder, [r["checkable_test"] for r in taxonomy])
+        self.test_vecs = dict(zip(self.ids, self.test_mat))
 
     def best(self, clause_text: str, clause_vec: np.ndarray | None = None) -> tuple[dict | None, float]:
+        """Best select_candidate_rules candidate by cosine to its checkable_test; (None, -1.0) if none."""
         cands = lpc.select_candidate_rules(clause_text, self.taxonomy)
         if not cands:
             return None, -1.0
@@ -102,23 +157,54 @@ class RuleGate:
         i = int(np.argmax(sims))  # first candidate wins ties (candidates are already ranked)
         return cands[i], sims[i]
 
+    def best_overall(self, clause_vec: np.ndarray) -> dict:
+        return self.taxonomy[int(np.argmax(self.test_mat @ clause_vec))]
+
     def __call__(self, clause_text: str) -> GateResult:
         if self.threshold is None:
-            raise PredictorUnavailable("gate threshold not set")
+            raise PredictorUnavailable("cosine gate threshold not set")
         rule, score = self.best(clause_text)
-        return GateResult(rule, score, rule is not None and score >= self.threshold)
+        passed = rule is not None and score >= self.threshold
+        return GateResult("cosine", score, self.threshold, passed, rule if passed else None)
+
+
+class GateV2:
+    """P(clause addresses some rule) from models/predict_gate_v2.joblib; rule chosen by RuleGate."""
+
+    def __init__(self, embedder, art: dict, rules: RuleGate):
+        self.embedder, self.model, self.scaler = embedder, art["model"], art["scaler"]
+        self.threshold, self.rules = float(art["threshold"]), rules
+        n_hand = len(art["feature_spec"]["handcrafted"])
+        if n_hand != 8 + len(KEYWORD_CATEGORIES):
+            raise PredictorUnavailable(f"gate v2 expects {n_hand} handcrafted features; code builds "
+                                       f"{8 + len(KEYWORD_CATEGORIES)} (keyword map changed?)")
+        self.pos = list(self.model.classes_).index(True)
+
+    def __call__(self, clause_text: str) -> GateResult:
+        emb, hand = gate_v2_features(self.embedder, [clause_text])
+        p = float(self.model.predict_proba(gate_v2_matrix(emb, hand, self.scaler))[0, self.pos])
+        passed = p >= self.threshold
+        rule = None
+        if passed:
+            rule, _ = self.rules.best(clause_text, emb[0])
+            if rule is None:
+                rule = self.rules.best_overall(emb[0])
+        return GateResult("v2", p, self.threshold, passed, rule)
 
 
 class Predictor:
     """Loaded once (FastAPI lifespan); predict() is then cheap."""
 
-    def __init__(self, model_path: Path = MODEL_PATH, gate_path: Path = GATE_PATH,
-                 taxonomy_path: Path = TAXONOMY_PATH):
+    def __init__(self, model_path: Path = MODEL_PATH, gate_path: Path | None = None,
+                 taxonomy_path: Path = TAXONOMY_PATH, gate_type: str = "v2"):
+        if gate_type not in ("v2", "cosine"):
+            raise ValueError(f"gate_type must be 'v2' or 'cosine', got {gate_type!r}")
+        gate_path = Path(gate_path or (GATE_V2_PATH if gate_type == "v2" else GATE_PATH))
         if not Path(model_path).exists():
             raise PredictorUnavailable(f"model file not found: {model_path}")
-        if not Path(gate_path).exists():
-            raise PredictorUnavailable(f"gate file not found: {gate_path} "
-                                       "(run python -m src.inference.calibrate_gate)")
+        if not gate_path.exists():
+            script = "train_gate" if gate_type == "v2" else "calibrate_gate"
+            raise PredictorUnavailable(f"gate file not found: {gate_path} (run python -m src.inference.{script})")
         try:
             art = joblib.load(model_path)
         except Exception as exc:
@@ -127,10 +213,18 @@ class Predictor:
         if missing:
             raise PredictorUnavailable(f"{Path(model_path).name} lacks keys {missing}")
         try:
-            gate = json.loads(Path(gate_path).read_text(encoding="utf-8"))
-            self.gate_threshold = float(gate["threshold"])
+            if gate_type == "v2":
+                gate_art = joblib.load(gate_path)
+                miss = [k for k in GATE_V2_KEYS if k not in gate_art]
+                if miss:
+                    raise PredictorUnavailable(f"{gate_path.name} lacks keys {miss}")
+            else:
+                gate_art = json.loads(gate_path.read_text(encoding="utf-8"))
+                float(gate_art["threshold"])
+        except PredictorUnavailable:
+            raise
         except Exception as exc:
-            raise PredictorUnavailable(f"could not read gate threshold from {gate_path}: {exc}") from exc
+            raise PredictorUnavailable(f"could not read gate file {gate_path}: {exc}") from exc
 
         self.clf, self.scaler = art["classifier"], art["scaler"]
         self.threshold_compliant = float(art["threshold_compliant"])
@@ -145,7 +239,11 @@ class Predictor:
             raise PredictorUnavailable(f"could not load embedder {art['embedder_model_name']}: {exc}") from exc
         self.taxonomy = load_taxonomy(taxonomy_path)
         self.tax_map = {r["taxonomy_id"]: r for r in self.taxonomy}
-        self.gate = RuleGate(self.embedder, self.taxonomy, self.gate_threshold)
+        if gate_type == "v2":
+            self.gate = GateV2(self.embedder, gate_art, RuleGate(self.embedder, self.taxonomy))
+        else:
+            self.gate = RuleGate(self.embedder, self.taxonomy, float(gate_art["threshold"]))
+        self.gate_type = gate_type
         n_in = self.clf.coef_.shape[1]
         dim_fn = (getattr(self.embedder, "get_embedding_dimension", None)
                   or self.embedder.get_sentence_embedding_dimension)
@@ -174,7 +272,7 @@ class Predictor:
         df = pd.DataFrame([{"app_name": app_name, "clause_text": clause_text,
                             "best_match_taxonomy_id": g.taxonomy_id}])
         probs = self.clf.predict_proba(self.build_inputs(df))[0]
-        rule = self.tax_map[g.taxonomy_id] if g.passed else None
+        rule = self.tax_map[g.taxonomy_id] if g.taxonomy_id != NO_RULE else None
         return {
             "verdict": self.decide(probs),
             "probabilities": {c: float(probs[self.classes.index(c)])
@@ -182,6 +280,6 @@ class Predictor:
             "thresholds": {"compliant": self.threshold_compliant, "partial": self.threshold_partial},
             "matched_rule": None if rule is None else {k: rule[k] for k in ("taxonomy_id", "act", "category",
                                                                              "requirement")},
-            "gate": {"score": g.score, "threshold": self.gate_threshold, "passed": g.passed},
+            "gate": g.as_dict(),
             "model": MODEL_LABEL,
         }
