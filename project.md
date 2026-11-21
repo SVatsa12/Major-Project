@@ -17,7 +17,12 @@ scorecards covering breadth, quality, and effective compliance.
 
 We evaluate the framework on an annotated corpus of 826 clauses from
 six canonical platforms: WhatsApp, Meta, Telegram, Snapchat, Google,
-and YouTube. Under stratified five-fold cross-validation, the
+and YouTube. The corpus contains 268 WhatsApp clauses (78 governance
+clauses), 149 Meta clauses (39 governance clauses), 131 Telegram clauses
+(29 governance clauses), 112 Snapchat clauses (28 governance clauses),
+106 Google clauses (44 governance clauses), and 60 YouTube clauses
+(22 governance clauses), totaling 240 governance clauses. Under
+stratified five-fold cross-validation, the
 classifier reaches 88.26% accuracy and a macro-F1 of 0.7712. It
 isolates statutory omissions, the Not Addressed class, with an F1
 of 0.9614. The audit reveals wide divergence between platforms.
