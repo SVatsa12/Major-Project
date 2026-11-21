@@ -9,6 +9,18 @@
 
 **Target Entities Audited:** WhatsApp, Meta, Telegram, Snapchat, Google, YouTube
 
+**Annotated Corpus by Platform:**
+
+| Platform | Clauses | Governance Clauses |
+|---|---:|---:|
+| WhatsApp | 268 | 78 |
+| Meta | 149 | 39 |
+| Telegram | 131 | 29 |
+| Snapchat | 112 | 28 |
+| Google | 106 | 44 |
+| YouTube | 60 | 22 |
+| **Total** | **826** | **240** |
+
 **Underlying Architecture:** Legal NLP · Local LLM Inference (`qwen3:8b`)  · Vector Embedding Search (`all-MiniLM-L6-v2`)
 
 ---
@@ -37,7 +49,7 @@ The repository implements a closed-loop regulatory engineering pipeline:
 [3. Taxonomy Generation] ───────> dpdp_taxonomy_final.csv / dpdp_taxonomy_final.json (38 Rules)
          |
          v
-[4. Bootstrap Labeling] ────────> labeled_clauses_bootstrap.csv (771 clauses)
+[4. Bootstrap Labeling] ────────> labeled_clauses_bootstrap.csv (826 clauses)
          |
          v
 [5. Split & Training] ──────────> train.csv / val.csv / test.csv 
@@ -195,7 +207,7 @@ python -m src.labeling.label_policy_clauses --platform Meta,Youtube,Telegram --f
 
 | File | Format | Description |
 |---|---|---|
-| `corpus/labeled_clauses_bootstrap.csv` | CSV | Master annotated dataset of 771 labeled policy clauses |
+| `corpus/labeled_clauses_bootstrap.csv` | CSV | Master annotated dataset of 826 labeled policy clauses |
 | `corpus/labeled_clauses_run_state.json` | JSON | Execution run metadata, prompt version, platform filter, and verdict distribution |
 | `corpus/labeled_clauses_failures.json` | JSON | Parsing/execution error log |
 | `corpus/label_cache/clause_*.json` | JSON | Per-clause cache keyed by SHA-256 of (prompt_version, model, clause_text, candidates) |
@@ -214,13 +226,13 @@ python -m src.labeling.label_policy_clauses --platform Meta,Youtube,Telegram --f
 ### 6.2 Stratified Dataset Partitioning
 
 **Executable Script:** `src/training/split_dataset.py`  
-**Strategy:** 70% Train (540) / 15% Val (115) / 15% Test (116) — stratified on `verdict`.
+**Strategy:** Stratified on `verdict` across the 826-row corpus.
 
 | File | Format | Description |
 |---|---|---|
-| `datasets/splits/train.csv` | CSV | 70% stratified training split (540 rows) |
-| `datasets/splits/val.csv` | CSV | 15% stratified validation split (115 rows) |
-| `datasets/splits/test.csv` | CSV | 15% stratified test split (116 rows) |
+| `datasets/splits/train.csv` | CSV | Stratified training split (539 rows) |
+| `datasets/splits/val.csv` | CSV | Stratified validation split (116 rows) |
+| `datasets/splits/test.csv` | CSV | Stratified test split (116 rows) |
 | `corpus/labeled_clauses_final_train.csv` | CSV | Canonical mirrored training dataset |
 | `corpus/labeled_clauses_val.csv` | CSV | Canonical mirrored validation dataset |
 
@@ -256,7 +268,7 @@ python -m src.labeling.label_policy_clauses --platform Meta,Youtube,Telegram --f
 #### Header & Metadata
 
 - **Executable Script:** `src/evaluation/generate_report_card.py`
-- **Corpus Evaluated:** `corpus/labeled_clauses_bootstrap.csv` (771 clauses across 6 platforms)
+- **Corpus Evaluated:** `corpus/labeled_clauses_bootstrap.csv` (826 clauses across 6 platforms)
 
 The compliance engine employs a multi-criteria decision analysis (MCDA) framework to produce defensible audit metrics.
 
@@ -373,14 +385,14 @@ The absolute statutory taxonomy contains **38 rules** (16 DPDP Act, 15 DPDP Rule
 | 3. Taxonomy | `corpus/taxonomy_generation/final_consolidation_v2/CONSOLIDATION_SUMMARY.json` | JSON | Merge/prune decision log |
 | 3. Taxonomy | `corpus/dpdp_taxonomy_final.csv` | CSV | 38-rule compliance benchmark |
 | 3. Taxonomy | `corpus/dpdp_taxonomy_final.json` | JSON | Taxonomy with checkable tests |
-| 4. Labeling | `corpus/labeled_clauses_bootstrap.csv` | CSV | 771 annotated policy clauses |
+| 4. Labeling | `corpus/labeled_clauses_bootstrap.csv` | CSV | 826 annotated policy clauses |
 | 4. Labeling | `corpus/labeled_clauses_run_state.json` | JSON | Labeling run metadata |
 | 4. Labeling | `corpus/labeled_clauses_failures.json` | JSON | Inference error log |
 | 4. Labeling | `corpus/label_cache/clause_*.json` | JSON | SHA-256 keyed per-clause cache |
 | 5. Active Learning | `corpus/candidates_for_compliance.csv` | CSV | Human review queue |
 | 5. Active Learning | `corpus/labeled_clauses_gold.csv` | CSV | Audited gold labels |
-| 5. Partitioning | `datasets/splits/train.csv` | CSV | 540-row training split |
-| 5. Partitioning | `datasets/splits/val.csv` | CSV | 115-row validation split |
+| 5. Partitioning | `datasets/splits/train.csv` | CSV | 539-row training split |
+| 5. Partitioning | `datasets/splits/val.csv` | CSV | 116-row validation split |
 | 5. Partitioning | `datasets/splits/test.csv` | CSV | 116-row test split |
 | 5. Partitioning | `corpus/labeled_clauses_final_train.csv` | CSV | Mirrored training set |
 | 5. Partitioning | `corpus/labeled_clauses_val.csv` | CSV | Mirrored validation set |
