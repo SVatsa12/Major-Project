@@ -15,17 +15,17 @@ This system automatically extracts, classifies, and audits social media privacy 
 
 ### Target Platforms
 
-Six major social media platforms evaluated across 771 policy clauses:
+Six major social media platforms evaluated across 826 policy clauses:
 
 | Platform | Clauses Audited | Governance Clauses |
 |----------|:---:|:---:|
-| WhatsApp | 260 | 32 |
-| Telegram | 124 | 16 |
-| Snapchat | 109 | 16 |
-| YouTube | 54 | 26 |
-| Google | 98 | 12 |
-| Meta | 126 | 4 |
-| **Total** | **771** | **106** |
+| WhatsApp | 268 | 78 |
+| Meta | 149 | 39 |
+| Telegram | 131 | 29 |
+| Snapchat | 112 | 28 |
+| Google | 106 | 44 |
+| YouTube | 60 | 22 |
+| **Total** | **826** | **240** |
 
 ---
 
@@ -38,7 +38,7 @@ graph TD
     A["Stage 1: Ingestion & Extraction<br/>extract_government_clauses.py<br/>extract_social_media_clauses.py"] --> B["Stage 2: Filtering & Triage<br/>filter_government_clauses.py<br/>filter_social_media_clauses.py"]
     B --> C["Stage 3: Taxonomy Engineering<br/>generate_taxonomy.py<br/>triage_by_act.py<br/>consolidate_taxonomy.py<br/>↓<br/>38 Canonical Rules"]
     C --> D["Stage 4: Candidate Gating & Labeling<br/>label_policy_clauses.py<br/>Ollama qwen3:8b<br/>all-MiniLM-L6-v2 Semantic Fallback"]
-    D --> E["Stage 5: Active Learning & Partitioning<br/>split_dataset.py<br/>apply_gold_labels.py<br/>↓<br/>70% Train 15% Val 15% Test"]
+    D --> E["Stage 5: Active Learning & Partitioning<br/>split_dataset.py<br/>apply_gold_labels.py<br/>↓<br/>539 Train 116 Val 116 Test"]
     E --> F["Stage 6: Model Training & Calibration<br/>train_transformer.py<br/>law-ai/InLegalBERT<br/>Smoothed Weighted Cross-Entropy"]
     F --> G["Stage 7: Multi-Act Compliance Audit<br/>generate_report_card.py<br/>↓<br/>Report Matrices & Rankings"]
 ```
@@ -67,7 +67,7 @@ Applies dynamic routing to social media clauses:
 5. Strict JSON classification with Pydantic enforcement
 
 **Stage 5: Active Learning & Partitioning**  
-Stratifies 771 clauses into balanced train/val/test splits, applies human-in-the-loop gold label promotion.
+Stratifies 826 clauses into balanced train/val/test splits, applies human-in-the-loop gold label promotion.
 
 **Stage 6: Model Training & Calibration**  
 Fine-tunes `law-ai/InLegalBERT` with:
@@ -88,10 +88,10 @@ MajorProject/
 ├── corpus/
 │   ├── dpdp_taxonomy_final.csv           # 38 canonical rules with assessability scores
 │   ├── dpdp_taxonomy_final.json          # Taxonomy with checkable tests and keywords
-│   ├── labeled_clauses_bootstrap.csv     # 771 annotated policy clauses (LLM labels)
+│   ├── labeled_clauses_bootstrap.csv     # 826 annotated policy clauses (LLM labels)
 │   ├── labeled_clauses_gold.csv          # Audited gold standard subset
-│   ├── labeled_clauses_final_train.csv   # Training set (540 rows, 70%)
-│   ├── labeled_clauses_val.csv           # Validation set (115 rows, 15%)
+│   ├── labeled_clauses_final_train.csv   # Training set (539 rows)
+│   ├── labeled_clauses_val.csv           # Validation set (116 rows)
 │   ├── candidates_for_compliance.csv     # Audit review queue
 │   ├── label_cache/                      # SHA-256 keyed per-clause cache (2614 files)
 │   └── taxonomy_generation/              # Intermediate taxonomy synthesis artifacts
@@ -108,8 +108,8 @@ MajorProject/
 │   │   ├── social_media_clauses_flagged.csv
 │   │   └── social_media_clauses_for_labeling.csv
 │   └── splits/
-│       ├── train.csv                     # 540-row training split
-│       ├── val.csv                       # 115-row validation split
+│       ├── train.csv                     # 539-row training split
+│       ├── val.csv                       # 116-row validation split
 │       └── test.csv                      # 116-row test split
 │
 ├── models/
@@ -175,18 +175,18 @@ MajorProject/
 - **Strict Coverage % Denominator = 38**: Measures coverage against the complete statutory universe.
 - **Applicable Scope % Denominator = 35**: Adjusts for 3 DPDP Act rules (`DPDP_ACT-0121`, `DPDP_ACT-0123`, `DPDP_ACT-0153`) governing internal Data Protection Board sanction procedures. These rules legally cannot appear in consumer-facing privacy policies, so inclusion would artificially impose a 60.5% scoring ceiling. The adjustment preserves fair evaluation of consumer terms.
 
-### Curated Clause Dataset: 771 Audited Clauses
+### Curated Clause Dataset: 826 Audited Clauses
 
 Platform distribution reflects policy document size and complexity:
 
-- **WhatsApp**: 260 clauses (33.7%)
-- **Telegram**: 124 clauses (16.1%)
-- **Snapchat**: 109 clauses (14.1%)
-- **YouTube**: 54 clauses (7.0%)
-- **Google**: 98 clauses (12.7%)
-- **Meta**: 126 clauses (16.3%)
+- **WhatsApp**: 268 clauses (32.4%)
+- **Meta**: 149 clauses (18.0%)
+- **Telegram**: 131 clauses (15.9%)
+- **Snapchat**: 112 clauses (13.6%)
+- **Google**: 106 clauses (12.8%)
+- **YouTube**: 60 clauses (7.3%)
 
-All clauses labeled with `qwen3:8b` (policy-labeling-v11-debiased-semantic), stratified into 70% train / 15% val / 15% test, with 106 governance clauses receiving human-in-the-loop gold audits.
+All clauses labeled with `qwen3:8b` (policy-labeling-v11-debiased-semantic), with stratified dataset splits and 240 governance clauses identified by taxonomy matching.
 
 ---
 
@@ -202,7 +202,7 @@ Measures breadth against the complete statutory universe.
 Strict Coverage % = (Unique Rules Covered / 38) * 100
 ```
 
-**Ceiling: 60.5%** — Limited by 15 rules that have never been matched in practice across all 771 clauses.
+**Ceiling: 60.5%** — Limited by 15 rules that have never been matched in practice across all 826 clauses.
 
 ### 2. Applicable Scope %
 
@@ -253,19 +253,19 @@ Combined Final % = (DPDP Act % + DPDP Rules % + IT Act %) / 3
 
 | Platform | Audited Clauses | Governance Clauses | Unique Rules | Compliant | Partial | Clause Quality % | Applicable Scope % | Combined Final % | Effective Compliance % | Warnings |
 |:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---|
-| **WhatsApp** | 260 | 32 | 19 | 10 | 22 | 65.6% | 54.3% | **29.4%** | 60.0% | — |
-| **Telegram** | 124 | 16 | 10 | 9 | 7 | 78.1% | 28.6% | **21.0%** | 53.3% | — |
-| **Snapchat** | 109 | 16 | 9 | 4 | 12 | 62.5% | 25.7% | **11.9%** | 44.1% | 38% of positives: DPDP_RUL-0227 |
-| **YouTube** | 54 | 26 | 5 | 9 | 17 | 67.3% | 14.3% | **7.8%** | 40.8% | 81% of positives: DPDP_RUL-0227 |
-| **Google** | 98 | 12 | 9 | 0 | 12 | 50.0% | 25.7% | **11.0%** | 37.9% | — |
-| **Meta** | 126 | 4 | 3 | 1 | 3 | 62.5% | 8.6% | **6.9%** | 35.5% | 50% of positives: IT_ACT_2-0290 |
+| **WhatsApp** | 268 | 78 | 19 | 10 | 22 | 65.6% | 54.3% | **48.7%** | 60.0% | — |
+| **Telegram** | 131 | 29 | 10 | 9 | 7 | 78.1% | 28.6% | **21.0%** | 53.3% | — |
+| **Snapchat** | 112 | 28 | 9 | 4 | 12 | 62.5% | 25.7% | **11.9%** | 44.1% | 38% of positives: DPDP_RUL-0227 |
+| **YouTube** | 60 | 22 | 5 | 9 | 17 | 67.3% | 14.3% | **17.1%** | 40.8% | 81% of positives: DPDP_RUL-0227 |
+| **Google** | 106 | 44 | 9 | 0 | 12 | 50.0% | 25.7% | **11.0%** | 37.9% | — |
+| **Meta** | 149 | 39 | 3 | 1 | 3 | 62.5% | 8.6% | **6.9%** | 35.5% | 50% of positives: IT_ACT_2-0290 |
 
 **Key Findings:**
 
-- **WhatsApp leads compliance** with 29.4% Combined Final %, achieving 19/35 applicable rules (54.3% scope).
+- **WhatsApp leads compliance** with 48.7% Combined Final %, achieving 19/35 applicable rules (54.3% scope).
 - **Telegram shows strong clause quality** (78.1%) but limited rule breadth (28.6% scope).
 - **YouTube and Snapchat** exhibit high concentration risk: 81% and 38% of compliance respectively tied to a single rule (DPDP_RUL-0227, child protection).
-- **Meta shows minimal compliance** (6.9% Combined Final %) with only 3 unique rules addressed and 4 governance clauses analyzed.
+- **Meta shows minimal compliance** (6.9% Combined Final %) with only 3 unique rules addressed and 39 governance clauses analyzed.
 - **Google addresses 9 rules** but provides no fully compliant commitments (0 Compliant, all 12 are Partially Compliant).
 
 ### Act-by-Act Compliance Matrix
@@ -396,11 +396,11 @@ python -m src.evaluation.generate_report_card
 
 ### Dataset Composition
 
-- **Total Clauses**: 771 (from 6 platforms)
-- **Training Split**: 540 (70%) — stratified on verdict
-- **Validation Split**: 115 (15%) — stratified on verdict
-- **Test Split**: 116 (15%) — stratified on verdict
-- **Gold-Standard Audits**: 106 clauses (human-in-the-loop promotion)
+- **Total Clauses**: 826 (from 6 platforms)
+- **Training Split**: 539 — stratified on verdict
+- **Validation Split**: 116 — stratified on verdict
+- **Test Split**: 116 — stratified on verdict
+- **Governance Clauses**: 240 clauses matched to taxonomy rules
 
 ---
 
