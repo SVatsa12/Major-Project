@@ -200,7 +200,7 @@ export default function App() {
       icon: <Gavel size={18} />, accent: "var(--saffron)", accentDim: "var(--saffron-dim)",
     },
     {
-      label: "Production Macro-F1", value: metrics ? metrics.baseline.macro_f1.toFixed(4) : "0.8035",
+      label: "Production Macro-F1", value: metrics ? metrics.baseline.macro_f1.toFixed(4) : "0.7712",
       sub: "MiniLM-L6-v2 + 8 features · 5-Fold CV",
       icon: <Activity size={18} />, accent: "var(--jade)", accentDim: "var(--jade-dim)",
     },
@@ -685,9 +685,9 @@ export default function App() {
               <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 14 }}>
                 {[
                   { label: "CV Accuracy",       value: metrics ? `${(metrics.baseline.accuracy * 100).toFixed(2)}%` : "91.04%", color: "var(--jade)", sub: "5-fold mean" },
-                  { label: "Macro-F1",          value: metrics ? metrics.baseline.macro_f1.toFixed(4) : "0.8035", color: "var(--indigo)", sub: metrics && metrics.baseline.macro_f1_std != null ? `± ${metrics.baseline.macro_f1_std.toFixed(4)} across folds` : "± 0.0146 across folds" },
-                  { label: "F1 Not Addressed",  value: metrics ? metrics.baseline.per_class_f1["Not Addressed"].toFixed(4) : "0.9863", color: "var(--jade)", sub: "highest class F1" },
-                  { label: "F1 Partially Compliant", value: metrics ? metrics.baseline.per_class_f1["Partially Compliant"].toFixed(4) : "0.7713", color: "var(--saffron)", sub: `F1 Compliant ${metrics ? metrics.baseline.per_class_f1["Compliant"].toFixed(4) : "0.6561"}` },
+                  { label: "Macro-F1",          value: metrics ? metrics.baseline.macro_f1.toFixed(4) : "0.7712", color: "var(--indigo)", sub: metrics && metrics.baseline.macro_f1_std != null ? `± ${metrics.baseline.macro_f1_std.toFixed(4)} across folds` : "± 0.0398 across folds" },
+                  { label: "F1 Not Addressed",  value: metrics ? metrics.baseline.per_class_f1["Not Addressed"].toFixed(4) : "0.9614", color: "var(--jade)", sub: "highest class F1" },
+                  { label: "F1 Partially Compliant", value: metrics ? metrics.baseline.per_class_f1["Partially Compliant"].toFixed(4) : "0.7405", color: "var(--saffron)", sub: `F1 Compliant ${metrics ? metrics.baseline.per_class_f1["Compliant"].toFixed(4) : "0.6082"}` },
                 ].map((m, i) => (
                   <div key={i} style={{ background: "rgba(255,255,255,0.03)", borderRadius: 10,
                     padding: "16px 18px", border: "1px solid rgba(255,255,255,0.06)" }}>
@@ -717,7 +717,7 @@ export default function App() {
       }}>
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           <div style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--jade)" }} />
-          <span>Production · MiniLM-L6-v2 + 8 features · Macro-F1 <strong style={{ color: "var(--text-2)" }}>{metrics ? metrics.baseline.macro_f1.toFixed(4) : "0.8035"}</strong></span>
+          <span>Production · MiniLM-L6-v2 + 8 features · Macro-F1 <strong style={{ color: "var(--text-2)" }}>{metrics ? metrics.baseline.macro_f1.toFixed(4) : "0.7712"}</strong></span>
         </div>
         <span>Taxonomy v38 · 35 in-scope · Corpus 771 clauses</span>
       </footer>
