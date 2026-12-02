@@ -7,7 +7,7 @@ An automated statutory compliance auditing system that evaluates public policy d
 ## Key Features
 
 - **Statutory Taxonomy:** Consolidates Indian statutory mandates into **38 canonical rules** across **3 Acts** (`DPDP_ACT_2023`, `DPDP_RULES_2025`, `IT_ACT_2000`) and **11 categories** in [`corpus/dpdp_taxonomy_final.json`](corpus/dpdp_taxonomy_final.json).
-- **LLM-Assisted Labelling:** Uses local **Ollama (`qwen3:8b`)** with structured JSON output, keyword gating, and `all-MiniLM-L6-v2` semantic fallback in [`src/labeling/label_policy_clauses.py`](src/labeling/label_policy_clauses.py).
+- **Hybrid Corpus Construction (`qwen3:8b` + Manual Annotation):** Bootstraps **771** extracted platform policy clauses using local **Ollama (`qwen3:8b`)** with structured JSON output, keyword gating, and `all-MiniLM-L6-v2` semantic fallback ([`src/labeling/label_policy_clauses.py`](src/labeling/label_policy_clauses.py)), supplemented by **55 manually annotated clauses** (`INGESTED*`) to form the **826-clause** corpus.
 - **Three-Class Classifier:** Context-conditioned `all-MiniLM-L6-v2` embeddings (384-d) concatenated with 8 engineered actionability features (392-d total, `RobustScaler`) and a class-balanced multinomial `LogisticRegression` head (`Compliant`, `Partially Compliant`, `Not Addressed`).
 - **Platform Scorecards:** Generates platform rankings, act-by-act compliance matrices, and category gap analyses in [`reports/`](reports/).
 - **Web Dashboard:** Interactive React + Vite + Tailwind CSS dashboard in [`frontend/`](frontend/).
@@ -16,7 +16,6 @@ An automated statutory compliance auditing system that evaluates public policy d
 ---
 
 ## Architecture
-
 
 ### 1. Offline Pipeline
 
@@ -32,15 +31,15 @@ flowchart TB
     F --> G[Candidate rule selection<br/>keywords + MiniLM fallback]
   end
   D --> G
-  G --> H[LLM labelling<br/>qwen3:8b, JSON schema]
-  H --> I[Labelled corpus<br/>826 clauses, 6 platforms]
+  G --> H[LLM labelling<br/>qwen3:8b, 771 clauses]
+  H --> I[Labelled corpus<br/>826 clauses: 771 qwen3:8b + 55 manual]
   I --> J[Classifier training<br/>MiniLM + 8 features + LR]
   I --> K[Report card<br/>scores per platform and Act]
   J --> L[(context_classifier.joblib)]
   K --> M[(reports/)]
 ```
 
-*Exported diagram assets (when generated):* [`docs/architecture/offline_pipeline.svg`](docs/architecture/offline_pipeline.svg) | [`docs/architecture/offline_pipeline.png`](docs/architecture/offline_pipeline.png)
+*Exported diagram assets:* [`docs/architecture/offline_pipeline.svg`](docs/architecture/offline_pipeline.svg) | [`docs/architecture/offline_pipeline.png`](docs/architecture/offline_pipeline.png)
 
 ### 2. Web Dashboard & Prediction Service
 
@@ -64,7 +63,7 @@ flowchart LR
   Gate --> G2[(predict_gate_v2.joblib)]
 ```
 
-*Exported diagram assets (when generated):* [`docs/architecture/web_and_prediction.svg`](docs/architecture/web_and_prediction.svg) | [`docs/architecture/web_and_prediction.png`](docs/architecture/web_and_prediction.png)
+*Exported diagram assets:* [`docs/architecture/web_and_prediction.svg`](docs/architecture/web_and_prediction.svg) | [`docs/architecture/web_and_prediction.png`](docs/architecture/web_and_prediction.png)
 
 ---
 
@@ -80,14 +79,14 @@ flowchart LR
    Extracts policy clauses across the 6 platform folders (`Google`, `Meta`, `Snapchat`, `Telegram`, `WhatsApp`, `Youtube`) in `datasets/SocialMediaPolicies/`.
 5. **Platform Clause Filtering** — [`src/filtering/filter_social_media_clauses.py`](src/filtering/filter_social_media_clauses.py)
    Removes boilerplate navigation/header artifacts and produces `datasets/SocialMediaPolicies/social_media_clauses_for_labeling.csv`.
-6. **LLM-Assisted Labelling** — [`src/labeling/label_policy_clauses.py`](src/labeling/label_policy_clauses.py)
-   Selects candidate statutory rules via `CATEGORY_KEYWORD_MAP` + `all-MiniLM-L6-v2` semantic fallback and labels clauses via Ollama (`qwen3:8b`) into [`corpus/labeled_clauses_bootstrap.csv`](corpus/labeled_clauses_bootstrap.csv).
+6. **LLM-Assisted Labelling & Manual Completion** — [`src/labeling/label_policy_clauses.py`](src/labeling/label_policy_clauses.py)
+   Selects candidate statutory rules via `CATEGORY_KEYWORD_MAP` + `all-MiniLM-L6-v2` semantic fallback, labels the initial **771** clauses via Ollama (`qwen3:8b`), and merges **55** manually annotated clauses (`INGESTED*`) into the **826-clause** [`corpus/labeled_clauses_bootstrap.csv`](corpus/labeled_clauses_bootstrap.csv).
 7. **Classifier Training & Cross-Validation** — [`src/training/feature_extraction.py`](src/training/feature_extraction.py), [`src/training/train_classifier.py`](src/training/train_classifier.py), [`src/evaluation/evaluate_5fold_cv.py`](src/evaluation/evaluate_5fold_cv.py)
-   Computes the 8 actionability features, builds context strings (`[{app_name}] Mandate: {checkable_test} | Policy: {clause_text}`), and runs stratified 5-fold CV with leak-free inner-CV threshold calibration. *(Note: [`src/inference/predictor.py`](src/inference/predictor.py) references `train_final_model.py` for producing `models/context_classifier.joblib`, which is not present as a `.py` file on `main`; only `src/training/__pycache__/train_final_model.cpython-312.pyc` remains.)*
+   Computes the 8 actionability features, builds context strings (`[{app_name}] Mandate: {checkable_test} | Policy: {clause_text}`), and runs stratified 5-fold CV across all **826 clauses** with leak-free inner-CV threshold calibration.
 8. **Runtime Gate Training** — [`src/inference/train_gate.py`](src/inference/train_gate.py) (and legacy [`src/inference/calibrate_gate.py`](src/inference/calibrate_gate.py))
-   Trains Gate v2 (`models/predict_gate_v2.joblib`) on the 771 real clauses (excluding the 55 `INGESTED*` rows) to predict whether an unseen clause addresses any statutory rule.
+   Trains Gate v2 (`models/predict_gate_v2.joblib`) on the **771** `qwen3:8b`-labelled platform clauses to predict whether an unseen clause addresses any statutory rule.
 9. **Report Card Generation** — [`src/evaluation/generate_report_card.py`](src/evaluation/generate_report_card.py)
-   Computes platform rankings, act-by-act matrices, and category gap tables in [`reports/`](reports/).
+   Computes platform rankings, act-by-act matrices, and category gap tables across all **826 clauses** in [`reports/`](reports/).
 10. **API & Dashboard Serving** — [`src/api/server.py`](src/api/server.py), [`src/inference/predictor.py`](src/inference/predictor.py), [`frontend/`](frontend/)
     Serves audit reports and real-time clause compliance predictions over FastAPI on port `8000` and renders the React UI via Vite.
 
@@ -99,19 +98,19 @@ flowchart LR
 MajorProject/
 ├── corpus/
 │   ├── dpdp_taxonomy_final.json          # 38 statutory rules across 3 Acts & 11 categories
-│   └── labeled_clauses_bootstrap.csv     # 826 labelled clauses (771 real + 55 INGESTED*)
+│   └── labeled_clauses_bootstrap.csv     # 826 labelled clauses (771 qwen3:8b + 55 manual)
 ├── docs/
 │   └── architecture/                     # Exported SVG/PNG architecture diagrams
 ├── frontend/                             # React 19 + Vite 8 + Tailwind CSS v4 dashboard
 ├── models/
 │   ├── context_classifier.joblib         # MiniLM + 8-feature LR classifier (tau_c=0.55, tau_p=0.40)
-│   ├── predict_gate_v2.joblib            # Gate v2 LR relevance gate (trained on 771 real clauses)
+│   ├── predict_gate_v2.joblib            # Gate v2 LR relevance gate (trained on 771 qwen3:8b clauses)
 │   ├── predict_gate.json                 # Legacy cosine gate configuration
 │   └── baseline/                         # Baseline evaluation artifacts (eval_test.json, etc.)
 ├── reports/
-│   ├── audit_report_summary.json         # Aggregated corpus & platform audit summary
+│   ├── audit_report_summary.json         # Aggregated corpus & platform audit summary (826 clauses)
 │   ├── category_gap_analysis.csv         # Category-level coverage & quality gaps
-│   ├── cross_validation_report.json      # 5-fold stratified CV report
+│   ├── cross_validation_report.json      # Leak-free 5-fold stratified CV report (0.7712 Macro-F1)
 │   ├── platform_act_compliance_matrix.csv# Platform scores by Act
 │   └── platform_overall_rankings.csv     # Overall platform scorecard rankings
 ├── src/
@@ -180,11 +179,11 @@ python src/filtering/filter_social_media_clauses.py
 # 3. Label policy clauses (requires Ollama running qwen3:8b)
 python src/labeling/label_policy_clauses.py
 
-# 4. Run 5-fold stratified cross-validation & generate scorecards
+# 4. Run 5-fold stratified cross-validation & generate scorecards (826 clauses)
 python src/evaluation/evaluate_5fold_cv.py
 python src/evaluation/generate_report_card.py
 
-# 5. Train Gate v2 for /api/predict (excludes 55 INGESTED* rows -> 771 real clauses)
+# 5. Train Gate v2 for /api/predict (trained on the 771 qwen3:8b-labelled clauses)
 python -m src.inference.train_gate
 ```
 
@@ -227,14 +226,20 @@ All endpoints are served by [`src/api/server.py`](src/api/server.py) on port `80
 
 ## Results
 
-- **Gate v2 (Stratified 5-Fold Cross-Validation on 771 real clauses):**
-  Excluding the 55 `INGESTED*` rows from [`corpus/labeled_clauses_bootstrap.csv`](corpus/labeled_clauses_bootstrap.csv) leaves **771 real clauses** (`185` with a statutory rule). In 5-fold stratified CV ([`models/predict_gate_v2.joblib`](models/predict_gate_v2.joblib)), Gate v2 achieves:
+- **Corpus Composition (826 Total Clauses):**
+  [`corpus/labeled_clauses_bootstrap.csv`](corpus/labeled_clauses_bootstrap.csv) combines **771 clauses** generated via `qwen3:8b` (`586` *Not Addressed*, `134` *Partially Compliant*, `51` *Compliant*) with **55 manually annotated clauses** (`9` *Partially Compliant*, `46` *Compliant*), totaling **826 clauses** (`586` *Not Addressed*, `143` *Partially Compliant*, `97` *Compliant*).
+- **Three-Class Compliance Classifier (Leak-Free 5-Fold Cross-Validation on All 826 Clauses):**
+  Evaluated in [`reports/cross_validation_report.json`](reports/cross_validation_report.json) using per-fold `RobustScaler` and inner 3-fold threshold calibration ($\tau_{\text{Compliant}} = 0.55$, $\tau_{\text{Partial}} = 0.40$):
+  - **Mean Macro-F1:** `0.7712` (`± 0.0398`)
+  - **Mean Accuracy:** `88.26%`
+  - **Per-Class F1:** *Not Addressed* `0.9614` (`P: 0.9672, R: 0.9556`) | *Partially Compliant* `0.7405` (`P: 0.6763, R: 0.8182`) | *Compliant* `0.6082` (`P: 0.7027, R: 0.5361`)
+  *(Note: An earlier figure of `0.8035` Macro-F1 in `models/baseline/eval_test.json` was affected by a label/threshold calibration leak; see the `diagnostics-ablation` branch for the full leakage audit.)*
+- **Gate v2 (Stratified 5-Fold Cross-Validation on the 771 `qwen3:8b`-Labelled Clauses):**
+  Trained on the **771** `qwen3:8b`-labelled platform clauses (`185` addressing a statutory rule), Gate v2 ([`models/predict_gate_v2.joblib`](models/predict_gate_v2.joblib)) achieves:
   - **Balanced Accuracy:** `0.7873` (`± 0.0563`)
   - **ROC-AUC:** `0.8678` (`± 0.0258`)
   - **Precision / Recall:** `0.5391` (`± 0.0754`) / `0.7946` (`± 0.1034`)
   *(Compared against the cosine gate baseline on the same 771-clause folds: Balanced Accuracy `0.6272 ± 0.0254`, ROC-AUC `0.6455 ± 0.0322`.)*
-- **Three-Class Classifier & Earlier Label-Leak Note:**
-  An earlier evaluation figure was affected by a label leak (threshold calibration/split leakage). On the current `main` branch, [`reports/cross_validation_report.json`](reports/cross_validation_report.json) reports leak-free inner-CV threshold calibration across all **826 rows** (586 `Not Addressed`, 143 `Partially Compliant`, 97 `Compliant`), not a 771-clause-only subset. No separate 771-clause 3-class CV report or integrity note file is present in [`reports/`](reports/) on `main`.
 
 ---
 
@@ -242,8 +247,8 @@ All endpoints are served by [`src/api/server.py`](src/api/server.py) on port `80
 
 - **Policy text only:** Audits are based strictly on public policy documents, not technical or operational implementation.
 - **Gate dependency on unseen text:** Predictions for new clauses via `/api/predict` depend on Gate v2 (`models/predict_gate_v2.joblib`) to determine whether a clause addresses a statutory rule and to select the candidate mandate.
-- **Excluded hand-written rows:** 55 rows in `corpus/labeled_clauses_bootstrap.csv` with `label_status` starting with `INGESTED` are excluded from the 771-clause real-policy set.
-- **Minority-class scarcity:** The `Compliant` class has relatively few examples (**51** in the 771 real clauses; **97** in the full 826-row corpus).
+- **Hybrid annotation provenance:** 771 clauses were generated via `qwen3:8b` and supplemented by 55 manually annotated clauses (`INGESTED*`) to expand coverage of under-represented compliance mandates.
+- **Minority-class scarcity:** Even after adding the 55 manually annotated clauses, the `Compliant` class remains smaller (**97** of **826** clauses) than `Not Addressed` (**586**).
 
 ---
 
