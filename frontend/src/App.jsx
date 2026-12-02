@@ -68,6 +68,114 @@ function extractSignalIndicators(text) {
   ];
 }
 
+/* Self-contained inline SVG brand logos inside 32x32 dark obsidian container */
+function PlatformLogo({ platform, size = 18 }) {
+  const key = String(platform || "").toLowerCase();
+
+  const renderIcon = () => {
+    if (key === "whatsapp") {
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path
+            d="M12 2a10 10 0 0 0-8.58 15.13L2 22l5.02-1.32A10 10 0 1 0 12 2Z"
+            fill="#25D366"
+          />
+          <path
+            d="M16.47 14.37c-.24-.12-1.43-.7-1.65-.78-.22-.08-.38-.12-.54.12-.16.24-.62.78-.76.94-.14.16-.28.18-.52.06a6.56 6.56 0 0 1-1.93-1.19 7.23 7.23 0 0 1-1.33-1.66c-.14-.24-.01-.37.1-.49.11-.11.24-.28.36-.42.12-.14.16-.24.24-.4.08-.16.04-.3-.02-.42-.06-.12-.54-1.3-.74-1.78-.2-.47-.4-.4-.54-.41h-.46c-.16 0-.42.06-.64.3-.22.24-.84.82-.84 2s.86 2.32.98 2.48c.12.16 1.69 2.58 4.1 3.62.57.25 1.02.4 1.37.51.58.18 1.1.16 1.52.1.46-.07 1.43-.58 1.63-1.14.2-.56.2-1.04.14-1.14-.06-.1-.22-.16-.46-.28Z"
+            fill="#09090B"
+          />
+        </svg>
+      );
+    }
+    if (key === "google") {
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path
+            d="M21.8 12.23c0-.72-.06-1.41-.18-2.07H12v3.92h5.5a4.7 4.7 0 0 1-2.04 3.08v2.56h3.3c1.93-1.78 3.04-4.4 3.04-7.49Z"
+            fill="#4285F4"
+          />
+          <path
+            d="M12 22c2.76 0 5.07-.91 6.76-2.48l-3.3-2.56c-.91.61-2.08.98-3.46.98-2.66 0-4.92-1.8-5.73-4.22H2.86v2.64A10 10 0 0 0 12 22Z"
+            fill="#34A853"
+          />
+          <path
+            d="M6.27 13.72A6.01 6.01 0 0 1 5.95 12c0-.6.11-1.17.32-1.72V7.64H2.86A10 10 0 0 0 2 12c0 1.61.39 3.14 1.06 4.36l3.21-2.64Z"
+            fill="#FBBC05"
+          />
+          <path
+            d="M12 6.06c1.5 0 2.85.52 3.91 1.53l2.93-2.93C17.06 2.99 14.76 2 12 2A10 10 0 0 0 2.86 7.64l3.41 2.64C7.08 7.86 9.34 6.06 12 6.06Z"
+            fill="#EA4335"
+          />
+        </svg>
+      );
+    }
+    if (key === "snapchat") {
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path
+            d="M12 2.75c-2.78 0-4.88 1.9-4.88 4.92 0 .74.1 1.53.17 2.13-.42.16-.9.2-1.26.07-.26-.1-.55-.08-.77.08-.23.17-.32.46-.2.74.22.52.82.86 1.54 1.07-.24.94-.92 2.16-2.44 2.82-.37.16-.56.55-.42.93.12.34.45.55.83.57.76.04 1.48.24 2.02.53.26.14.42.44.52.78.12.42.54.68.98.61.78-.12 1.55-.08 2.26.27.44.22.92.34 1.4.34.48 0 .96-.12 1.4-.34.71-.35 1.48-.39 2.26-.27.44.07.86-.19.98-.61.1-.34.26-.64.52-.78.54-.29 1.26-.49 2.02-.53.38-.02.71-.23.83-.57.14-.38-.05-.77-.42-.93-1.52-.66-2.2-1.88-2.44-2.82.72-.21 1.32-.55 1.54-1.07.12-.28.03-.57-.2-.74-.22-.16-.51-.18-.77-.08-.36.13-.84.09-1.26-.07.07-.6.17-1.39.17-2.13 0-3.02-2.1-4.92-4.88-4.92Z"
+            fill="#FFFC00"
+            stroke="#09090B"
+            strokeWidth="1.2"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+    }
+    if (key === "telegram") {
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" fill="#26A5E4" />
+          <path
+            d="M16.95 7.47 5.78 11.78c-.76.3-.75.73-.14.92l2.87.9 6.64-4.19c.31-.19.6-.09.36.12l-5.38 4.86-.2 2.97c.29 0 .42-.13.58-.29l1.4-1.36 2.91 2.15c.54.3.92.14 1.06-.5l1.91-9c.2-.8-.31-1.17-.84-.96Z"
+            fill="#FAFAFA"
+          />
+        </svg>
+      );
+    }
+    if (key === "meta") {
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path
+            d="M4.2 15.6c-1.35-1.25-1.7-3.4-.75-5.3C4.5 8.2 6.5 7 8.4 7c1.65 0 2.75 1.05 3.6 2.45C12.85 8.05 13.95 7 15.6 7c1.9 0 3.9 1.2 4.95 3.3.95 1.9.6 4.05-.75 5.3-1.2 1.1-2.9 1.2-4.35.15-1.05-.75-2.05-2.15-3.45-4.35-1.4 2.2-2.4 3.6-3.45 4.35-1.45 1.05-3.15.95-4.35-.15Z"
+            stroke="#0081FB"
+            strokeWidth="2.1"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+    }
+    if (key === "youtube") {
+      return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="2" y="5" width="20" height="14" rx="4" fill="#FF0000" />
+          <path d="M10 9.1 15.5 12 10 14.9V9.1Z" fill="#FAFAFA" />
+        </svg>
+      );
+    }
+    return <span className="mono" style={{ fontSize: 10, color: "var(--text-2)" }}>{String(platform || "").slice(0, 2).toUpperCase()}</span>;
+  };
+
+  return (
+    <span
+      style={{
+        width: 32,
+        height: 32,
+        background: "#18181B",
+        border: "1px solid #27272A",
+        borderRadius: "6px",
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        flexShrink: 0,
+      }}
+    >
+      {renderIcon()}
+    </span>
+  );
+}
+
 /* 38-Rule Statutory Coverage Strip: 16 DPDP Act + 15 DPDP Rules + 7 IT Act */
 function CoverageStrip({ dpdpAct2023, dpdpRules2025, itAct2000 }) {
   const segments = [
@@ -337,12 +445,39 @@ export default function App() {
                     </tr>
                   </thead>
                   <tbody>
-                    {[...matrix].sort((a, b) => b.final - a.final).map((row, i) => (
+                    {[...matrix].sort((a, b) => b.final - a.final).map((row, i) => {
+                      const rankStyles = [
+                        { color: "#D4AF37", background: "rgba(212, 175, 55, 0.12)", border: "1px solid rgba(212, 175, 55, 0.35)" },
+                        { color: "#E4E4E7", background: "rgba(228, 228, 231, 0.10)", border: "1px solid rgba(228, 228, 231, 0.30)" },
+                        { color: "#E09F5A", background: "rgba(224, 159, 90, 0.12)", border: "1px solid rgba(224, 159, 90, 0.32)" },
+                      ][i] || { color: "#CBD5E1", background: "rgba(148, 163, 184, 0.10)", border: "1px solid rgba(148, 163, 184, 0.25)" };
+                      return (
                       <tr key={row.platform}>
-                        <td className="mono" style={{ fontWeight: 700, color: i === 0 ? "var(--brass)" : "var(--text-3)" }}>
-                          {String(i + 1).padStart(2, "0")}
+                        <td>
+                          <span
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              minWidth: "34px",
+                              padding: "3px 8px",
+                              borderRadius: "4px",
+                              fontWeight: 600,
+                              fontSize: "12px",
+                              fontFamily: "'JetBrains Mono', monospace",
+                              fontVariantNumeric: "tabular-nums",
+                              ...rankStyles,
+                            }}
+                          >
+                            {String(i + 1).padStart(2, "0")}
+                          </span>
                         </td>
-                        <td style={{ fontWeight: 600, color: "var(--text-1)" }}>{row.platform}</td>
+                        <td style={{ fontWeight: 600, color: "var(--text-1)" }}>
+                          <div style={{ display: "inline-flex", alignItems: "center", gap: "12px" }}>
+                            <PlatformLogo platform={row.platform} size={18} />
+                            <span>{row.platform}</span>
+                          </div>
+                        </td>
                         <td className="num" style={{ color: scoreColor(row.dpdpAct2023) }}>{row.dpdpAct2023.toFixed(1)}%</td>
                         <td className="num" style={{ color: scoreColor(row.dpdpRules2025) }}>{row.dpdpRules2025.toFixed(1)}%</td>
                         <td className="num" style={{ color: scoreColor(row.itAct2000) }}>{row.itAct2000.toFixed(1)}%</td>
@@ -359,7 +494,8 @@ export default function App() {
                           </span>
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -455,7 +591,12 @@ export default function App() {
                   <tbody>
                     {[...matrix].sort((a, b) => b.final - a.final).map((row) => (
                       <tr key={row.platform}>
-                        <td style={{ fontWeight: 600, color: "var(--text-1)" }}>{row.platform}</td>
+                        <td style={{ fontWeight: 600, color: "var(--text-1)" }}>
+                          <div style={{ display: "inline-flex", alignItems: "center", gap: "12px" }}>
+                            <PlatformLogo platform={row.platform} size={18} />
+                            <span>{row.platform}</span>
+                          </div>
+                        </td>
                         {[row.dpdpAct2023, row.dpdpRules2025, row.itAct2000].map((v, ci) => (
                           <td key={ci} className="num">
                             <div style={{ display: "inline-flex", alignItems: "center", gap: 10, justifyContent: "flex-end" }}>
@@ -551,11 +692,16 @@ export default function App() {
                           aria-pressed={active}
                           style={{ borderColor: active ? VERDICT_COLORS[s.label] : undefined }}
                         >
-                          <div className="mono" style={{ fontSize: 10.5, fontWeight: 700, color: VERDICT_COLORS[s.label] }}>
-                            {s.label}
-                          </div>
-                          <div style={{ fontSize: 10.5, color: "var(--text-3)", marginTop: 2 }}>
-                            {s.app_name}
+                          <div style={{ display: "inline-flex", alignItems: "center", gap: "12px" }}>
+                            <PlatformLogo platform={s.app_name} size={16} />
+                            <div>
+                              <div className="mono" style={{ fontSize: 10.5, fontWeight: 700, color: VERDICT_COLORS[s.label] }}>
+                                {s.label}
+                              </div>
+                              <div style={{ fontSize: 10.5, color: "var(--text-3)", marginTop: 2 }}>
+                                {s.app_name}
+                              </div>
+                            </div>
                           </div>
                         </button>
                       );
