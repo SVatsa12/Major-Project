@@ -170,25 +170,39 @@ def per_class_f1(classification_report):
 
 @app.get("/api/metrics")
 def get_metrics():
-    # models/baseline/eval_test.json: 5-fold CV results (keys are mean_macro_f1 / mean_accuracy)
+    cv_report_path = REPORTS_DIR / "cross_validation_report.json"
     baseline_eval_path = MODELS_DIR / "eval_test.json"
-    if not baseline_eval_path.exists():
-        raise HTTPException(status_code=404, detail=f"{baseline_eval_path} not found.")
-    with open(baseline_eval_path, "r", encoding="utf-8") as f:
-        baseline = json.load(f)
+    eval_path = cv_report_path if cv_report_path.exists() else baseline_eval_path
+    if not eval_path.exists():
+        raise HTTPException(status_code=404, detail=f"{eval_path} not found.")
+    with open(eval_path, "r", encoding="utf-8") as f:
+        eval_data = json.load(f)
+
+    report_dict = eval_data.get("classification_report_dict")
+    if isinstance(report_dict, dict):
+        class_f1 = {
+            cls: round(float(report_dict[cls]["f1-score"]), 4)
+            for cls in ("Not Addressed", "Partially Compliant", "Compliant")
+            if cls in report_dict and "f1-score" in report_dict[cls]
+        }
+    else:
+        class_f1 = per_class_f1(eval_data.get("classification_report", ""))
 
     metrics = {
-        "accuracy": baseline["mean_accuracy"],
-        "macro_f1": baseline["mean_macro_f1"],
-        "macro_f1_std": baseline.get("std_macro_f1"),
-        "per_class_f1": per_class_f1(baseline.get("classification_report", "")),
-        "evaluation": baseline.get("evaluation_method"),
-        "n_clauses": baseline.get("total_clauses_evaluated"),
+        "accuracy": eval_data["mean_accuracy"],
+        "macro_f1": eval_data["mean_macro_f1"],
+        "macro_f1_std": eval_data.get("std_macro_f1"),
+        "per_class_f1": class_f1,
+        "evaluation": eval_data.get("evaluation_method"),
+        "n_clauses": eval_data.get("total_clauses_evaluated"),
     }
+    architecture = eval_data.get("architecture") or (
+        "all-MiniLM-L6-v2 (384-dim) + 8 Actionability Features + LogisticRegression"
+    )
     return {
         "primary_model": {
             "name": "MiniLM-L6-v2 + 8 Actionability Features",
-            "architecture": baseline.get("architecture"),
+            "architecture": architecture,
             **metrics,
         },
         "baseline": {**metrics, "status": "Active Production"},
