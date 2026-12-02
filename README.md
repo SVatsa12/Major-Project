@@ -1,89 +1,96 @@
 # Regulatory Policy Verification of Social Media Applications
 
-An automated statutory compliance auditing system that evaluates public policy documents of consumer digital platforms operating in India against three governing legal frameworks: the **Digital Personal Data Protection Act, 2023 (DPDP Act 2023)**, the **Digital Personal Data Protection Rules, 2025 (DPDP Rules 2025)**, and the **Information Technology Act, 2000 & Intermediary Guidelines, 2021 (IT Act 2000)**.
+An automated statutory compliance auditing system that evaluates public policy documents of six consumer digital platforms operating in India (**WhatsApp**, **Meta**, **Telegram**, **Snapchat**, **Google**, and **YouTube**) against three Indian legal frameworks: the **Digital Personal Data Protection Act, 2023 (DPDP Act 2023)**, the **Digital Personal Data Protection Rules, 2025 (DPDP Rules 2025)**, and the **Information Technology Act, 2000 (IT Act 2000)**.
 
 ---
 
-## Overview & Key Results
+## Key Features
 
-* **Statutory Taxonomy:** 38 assessable rules derived from 9 surveyed Indian governance frameworks across **14 regulatory categories** (16 DPDP Act 2023, 15 DPDP Rules 2025, 7 IT Act 2000), of which **28 rules** are addressable in consumer-facing public documentation.
-* **Annotated Corpus:** **826 expert-verified policy clauses** across **6 platform ecosystems** — **586 *Not Addressed* (70.9%)**, **143 *Partially Compliant* (17.3%)**, and **97 *Compliant* (11.7%)**.
-* **Hybrid Context-Conditioned Classifier:** Concatenates L2-normalized 384-d `all-MiniLM-L6-v2` embeddings (encoded over `[app_name] Mandate: {statutory_test} | Policy: {clause_text}`) with **8 engineered actionability features** scaled via per-fold `RobustScaler` (392-d total), classified by a class-balanced, $L_2$-regularized multinomial `LogisticRegression` head ($C = 1.0$, `lbfgs`) with leak-free inner-CV calibrated thresholds ($\tau_{\text{Compliant}} = 0.55$, $\tau_{\text{Partial}} = 0.40$).
-* **Cross-Validation Performance (Stratified 5-Fold CV, seed 42):**
-  * **Mean Macro-F1:** **0.7712** ($\pm 0.0398$) — outperforming TF-IDF + LR (`0.6311`) and unconditioned MiniLM + MLP (`0.6403`) baselines
-  * **Mean Accuracy:** **88.26%**
-  * **Per-Class F1:** *Not Addressed* **0.9614** | *Partially Compliant* **0.7405** | *Compliant* **0.6082**
-
----
-
-## Corpus & Platform Audit Scorecards
-
-### Clause Corpus by Platform
-
-| Platform | Total Clauses | Governance (Positive) Clauses |
-| :--- | :---: | :---: |
-| **WhatsApp** | 268 | 78 |
-| **Meta** | 149 | 39 |
-| **Telegram** | 131 | 29 |
-| **Snapchat** | 112 | 28 |
-| **Google** | 106 | 44 |
-| **YouTube** | 60 | 22 |
-| **Total** | **826** | **240** |
-
-### Platform Audit Rankings (Verified Reference Corpus)
-
-| Metric | WhatsApp | Google | Telegram | Snapchat | Meta | YouTube |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Final Clauses** | 268 | 106 | 131 | 112 | 149 | 60 |
-| **Governance Clauses** | 78 | 44 | 29 | 28 | 39 | 22 |
-| **Rules Covered** | 24 | 20 | 15 | 16 | 19 | 11 |
-| **Compliant** | 31 | 14 | 17 | 9 | 21 | 5 |
-| **Partially Compliant** | 47 | 30 | 12 | 19 | 18 | 17 |
-| **Clause Quality — CQ (%)** | 69.9 | 65.9 | 79.3 | 66.1 | 76.9 | 61.4 |
-| **Strict Coverage — SC (%)** | 63.2 | 52.6 | 39.5 | 42.1 | 50.0 | 28.9 |
-| **Applicable Scope — AS (%)** | 85.7 | 71.4 | 53.6 | 57.1 | 67.9 | 39.3 |
-| **Combined Statutory Score — CS (%)** | **48.7** | **32.9** | **27.6** | **27.6** | **25.0** | **17.1** |
-| **Effective Compliance — EC (%)** | **57.2** | **46.1** | **48.3** | **43.0** | **45.8** | **34.8** |
-
-### Act-by-Act Statutory Compliance Matrix (%)
-
-| Platform | DPDP Act 2023 | DPDP Rules 2025 | IT Act 2000 | Combined (CS) |
-| :--- | :---: | :---: | :---: | :---: |
-| **WhatsApp** | 50.0 | 53.3 | 35.7 | **48.7** |
-| **Google** | 37.5 | 26.7 | 35.7 | **32.9** |
-| **Snapchat** | 37.5 | 23.3 | 14.3 | **27.6** |
-| **Telegram** | 37.5 | 23.3 | 14.3 | **27.6** |
-| **Meta** | 31.2 | 20.0 | 21.4 | **25.0** |
-| **YouTube** | 21.9 | 10.0 | 21.4 | **17.1** |
-
-### Regulatory Category Gap Analysis (14 Categories)
-
-| Category | Clauses | Platforms Addressing | Avg. Quality (%) | Platforms Missing |
-| :--- | :---: | :---: | :---: | :---: |
-| Data Retention & Erasure | 46 | 6 / 6 | 69.6 | 0 |
-| Security Safeguards | 44 | 6 / 6 | 69.3 | 0 |
-| Data Principal Rights | 36 | 6 / 6 | 81.9 | 0 |
-| Consent & Notice | 31 | 6 / 6 | 69.4 | 0 |
-| Children / Vulnerable Groups | 27 | 5 / 6 | 63.0 | 1 |
-| Intermediary / Platform Liability | 19 | 6 / 6 | 65.8 | 0 |
-| Cross-Border Transfer | 11 | 5 / 6 | 54.5 | 1 |
-| Grievance Redressal | 9 | 5 / 6 | 61.1 | 1 |
-| Third-Party Data Sharing | 4 | 4 / 6 | 87.5 | 2 |
-| Breach Notification | 4 | 3 / 6 | 100.0 | 3 |
-| Automated Decision Making | 3 | 1 / 6 | 66.7 | 5 |
-| Sensitive Data Handling | 2 | 1 / 6 | 75.0 | 5 |
-| Significant Data Fiduciary Obligations | 2 | 1 / 6 | 50.0 | 5 |
-| Transparency & Accountability | 2 | 2 / 6 | 100.0 | 4 |
+- **Statutory Taxonomy:** Consolidates Indian statutory mandates into **38 canonical rules** across **3 Acts** (`DPDP_ACT_2023`, `DPDP_RULES_2025`, `IT_ACT_2000`) and **11 categories** in [`corpus/dpdp_taxonomy_final.json`](corpus/dpdp_taxonomy_final.json).
+- **LLM-Assisted Labelling:** Uses local **Ollama (`qwen3:8b`)** with structured JSON output, keyword gating, and `all-MiniLM-L6-v2` semantic fallback in [`src/labeling/label_policy_clauses.py`](src/labeling/label_policy_clauses.py).
+- **Three-Class Classifier:** Context-conditioned `all-MiniLM-L6-v2` embeddings (384-d) concatenated with 8 engineered actionability features (392-d total, `RobustScaler`) and a class-balanced multinomial `LogisticRegression` head (`Compliant`, `Partially Compliant`, `Not Addressed`).
+- **Platform Scorecards:** Generates platform rankings, act-by-act compliance matrices, and category gap analyses in [`reports/`](reports/).
+- **Web Dashboard:** Interactive React + Vite + Tailwind CSS dashboard in [`frontend/`](frontend/).
+- **Prediction API:** FastAPI service in [`src/api/server.py`](src/api/server.py) combining [`models/predict_gate_v2.joblib`](models/predict_gate_v2.joblib) and [`models/context_classifier.joblib`](models/context_classifier.joblib) for real-time clause evaluation.
 
 ---
 
-## Scoring Framework
+## Architecture
 
-* **Strict Coverage ($\text{SC}$):** $(R_{\text{cov}} / 38) \times 100$ — breadth against all 38 rules in the statutory taxonomy.
-* **Applicable Scope ($\text{AS}$):** $(R_{\text{cov}} / 28) \times 100$ — breadth against the 28 rules addressable in consumer-facing public documents.
-* **Clause Quality ($\text{CQ}$):** $(\sum w_i / N_{\text{pos}}) \times 100$, where $w_i = 1.0$ for *Compliant* and $0.5$ for *Partially Compliant*.
-* **Combined Statutory Score ($\text{CS}$):** $(\sum \text{Rule Scores} / 38) \times 100$, where each rule earns $1.0$ if at least one clause is *Compliant* and $0.5$ if only *Partially Compliant* clauses exist.
-* **Effective Compliance ($\text{EC}$):** $0.4 \times \text{CQ} + 0.6 \times \text{CS}$.
+> **Note on corpus counts:** Diagram 1 labels the corpus as `826 rows incl. 55 excluded, 771 used`. [`corpus/labeled_clauses_bootstrap.csv`](corpus/labeled_clauses_bootstrap.csv) contains **826 rows** in total: **771 real policy clauses** and **55 hand-written/ingested rows** whose `label_status` starts with `INGESTED` (excluded when training Gate v2 and in clean 771-clause evaluations).
+
+### 1. Offline Pipeline
+
+```mermaid
+flowchart TB
+  subgraph Statutory side
+    A[Government acts<br/>8 statutory documents] --> B[Clause extraction<br/>PyMuPDF, python-docx, OCR]
+    B --> C[Taxonomy generation<br/>qwen3:8b, dedup at 0.85]
+    C --> D[Statutory taxonomy<br/>38 rules, 3 Acts]
+  end
+  subgraph Platform side
+    E[Platform policy documents<br/>89 documents, 6 platforms] --> F[Extraction and filtering]
+    F --> G[Candidate rule selection<br/>keywords + MiniLM fallback]
+  end
+  D --> G
+  G --> H[LLM labelling<br/>qwen3:8b, JSON schema]
+  H --> I[Labelled corpus<br/>826 rows incl. 55 excluded, 771 used]
+  I --> J[Classifier training<br/>MiniLM + 8 features + LR]
+  I --> K[Report card<br/>scores per platform and Act]
+  J --> L[(context_classifier.joblib)]
+  K --> M[(reports/)]
+```
+
+*Exported diagram assets (when generated):* [`docs/architecture/offline_pipeline.svg`](docs/architecture/offline_pipeline.svg) | [`docs/architecture/offline_pipeline.png`](docs/architecture/offline_pipeline.png)
+
+### 2. Web Dashboard & Prediction Service
+
+```mermaid
+flowchart LR
+  UI[React dashboard<br/>Vite + Tailwind] --> API
+  subgraph API [FastAPI backend, port 8000]
+    R[Report endpoints<br/>/api/rankings, /api/statutory-matrix, /api/metrics]
+    P[Prediction service<br/>/api/predict, /api/health]
+  end
+  R --> M[(reports/)]
+  P --> Gate{Gate v2<br/>addresses a rule?}
+  Gate -- yes --> Rule[Select statutory rule]
+  Gate -- no --> Gen[General Policy mandate]
+  Rule --> Input[Build model input<br/>context + 8 features]
+  Gen --> Input
+  Input --> Model[MiniLM + logistic regression]
+  Model --> Thr[Threshold decision<br/>tau_c 0.55, tau_p 0.40]
+  Thr --> Resp[JSON: verdict, probabilities, rule]
+  P --> L[(context_classifier.joblib)]
+  Gate --> G2[(predict_gate_v2.joblib)]
+```
+
+*Exported diagram assets (when generated):* [`docs/architecture/web_and_prediction.svg`](docs/architecture/web_and_prediction.svg) | [`docs/architecture/web_and_prediction.png`](docs/architecture/web_and_prediction.png)
+
+---
+
+## Pipeline Stages
+
+1. **Government Act Clause Extraction** — [`src/extraction/extract_government_clauses.py`](src/extraction/extract_government_clauses.py)
+   Extracts clauses page-by-page from the 8 statutory PDF/DOCX documents in `datasets/GovernmentActs/` using PyMuPDF, `python-docx`, and optional Tesseract OCR (`--ocr`).
+2. **Government Clause Filtering** — [`src/filtering/filter_government_clauses.py`](src/filtering/filter_government_clauses.py)
+   Applies recall-first triage and duplicate metadata tagging to `datasets/GovernmentActs/government_clauses.json`.
+3. **Statutory Taxonomy Generation & Consolidation** — [`src/taxonomy/generate_taxonomy.py`](src/taxonomy/generate_taxonomy.py), [`src/taxonomy/triage_by_act.py`](src/taxonomy/triage_by_act.py), [`src/taxonomy/consolidate_taxonomy.py`](src/taxonomy/consolidate_taxonomy.py)
+   Synthesizes candidate rules with `qwen3:8b`, deduplicates at cosine threshold `0.85`, and consolidates into the 38-rule benchmark in [`corpus/dpdp_taxonomy_final.json`](corpus/dpdp_taxonomy_final.json).
+4. **Platform Policy Clause Extraction** — [`src/extraction/extract_social_media_clauses.py`](src/extraction/extract_social_media_clauses.py)
+   Extracts policy clauses across the 6 platform folders (`Google`, `Meta`, `Snapchat`, `Telegram`, `WhatsApp`, `Youtube`) in `datasets/SocialMediaPolicies/`.
+5. **Platform Clause Filtering** — [`src/filtering/filter_social_media_clauses.py`](src/filtering/filter_social_media_clauses.py)
+   Removes boilerplate navigation/header artifacts and produces `datasets/SocialMediaPolicies/social_media_clauses_for_labeling.csv`.
+6. **LLM-Assisted Labelling** — [`src/labeling/label_policy_clauses.py`](src/labeling/label_policy_clauses.py)
+   Selects candidate statutory rules via `CATEGORY_KEYWORD_MAP` + `all-MiniLM-L6-v2` semantic fallback and labels clauses via Ollama (`qwen3:8b`) into [`corpus/labeled_clauses_bootstrap.csv`](corpus/labeled_clauses_bootstrap.csv).
+7. **Classifier Training & Cross-Validation** — [`src/training/feature_extraction.py`](src/training/feature_extraction.py), [`src/training/train_classifier.py`](src/training/train_classifier.py), [`src/evaluation/evaluate_5fold_cv.py`](src/evaluation/evaluate_5fold_cv.py)
+   Computes the 8 actionability features, builds context strings (`[{app_name}] Mandate: {checkable_test} | Policy: {clause_text}`), and runs stratified 5-fold CV with leak-free inner-CV threshold calibration. *(Note: [`src/inference/predictor.py`](src/inference/predictor.py) references `train_final_model.py` for producing `models/context_classifier.joblib`, which is not present as a `.py` file on `main`; only `src/training/__pycache__/train_final_model.cpython-312.pyc` remains.)*
+8. **Runtime Gate Training** — [`src/inference/train_gate.py`](src/inference/train_gate.py) (and legacy [`src/inference/calibrate_gate.py`](src/inference/calibrate_gate.py))
+   Trains Gate v2 (`models/predict_gate_v2.joblib`) on the 771 real clauses (excluding the 55 `INGESTED*` rows) to predict whether an unseen clause addresses any statutory rule.
+9. **Report Card Generation** — [`src/evaluation/generate_report_card.py`](src/evaluation/generate_report_card.py)
+   Computes platform rankings, act-by-act matrices, and category gap tables in [`reports/`](reports/).
+10. **API & Dashboard Serving** — [`src/api/server.py`](src/api/server.py), [`src/inference/predictor.py`](src/inference/predictor.py), [`frontend/`](frontend/)
+    Serves audit reports and real-time clause compliance predictions over FastAPI on port `8000` and renders the React UI via Vite.
 
 ---
 
@@ -92,26 +99,156 @@ An automated statutory compliance auditing system that evaluates public policy d
 ```text
 MajorProject/
 ├── corpus/
-│   ├── dpdp_taxonomy_final.json          # 38 canonical statutory rules & checkable tests
-│   └── labeled_clauses_bootstrap.csv     # 826 expert-verified policy clauses
-├── datasets/                             # Raw & extracted statutory and platform policy files
+│   ├── dpdp_taxonomy_final.json          # 38 statutory rules across 3 Acts & 11 categories
+│   └── labeled_clauses_bootstrap.csv     # 826 labelled clauses (771 real + 55 INGESTED*)
+├── docs/
+│   └── architecture/                     # Exported SVG/PNG architecture diagrams
+├── frontend/                             # React 19 + Vite 8 + Tailwind CSS v4 dashboard
 ├── models/
-│   ├── context_classifier.joblib         # Trained 392-d MiniLM + 8-feature LR model & scaler
-│   └── predict_gate_v2.joblib            # Runtime statutory relevance gate
+│   ├── context_classifier.joblib         # MiniLM + 8-feature LR classifier (tau_c=0.55, tau_p=0.40)
+│   ├── predict_gate_v2.joblib            # Gate v2 LR relevance gate (trained on 771 real clauses)
+│   ├── predict_gate.json                 # Legacy cosine gate configuration
+│   └── baseline/                         # Baseline evaluation artifacts (eval_test.json, etc.)
 ├── reports/
-│   ├── cross_validation_report.json      # 5-fold leak-free CV metrics (0.7712 Macro-F1)
-│   ├── platform_overall_rankings.csv     # Platform scorecard rankings
-│   ├── platform_act_compliance_matrix.csv# Act-by-act compliance matrix
-│   └── category_gap_analysis.csv         # 14-category gap breakdown
+│   ├── audit_report_summary.json         # Aggregated corpus & platform audit summary
+│   ├── category_gap_analysis.csv         # Category-level coverage & quality gaps
+│   ├── cross_validation_report.json      # 5-fold stratified CV report
+│   ├── platform_act_compliance_matrix.csv# Platform scores by Act
+│   └── platform_overall_rankings.csv     # Overall platform scorecard rankings
 ├── src/
-│   ├── extraction/                       # Government Act & social media policy clause extractors
-│   ├── filtering/                        # Governance clause filtering
-│   ├── taxonomy/                         # 38-rule taxonomy synthesis & deduplication
-│   ├── labeling/                         # LLM bootstrap annotation (Ollama qwen3:8b)
-│   ├── training/train_classifier.py      # Hybrid feature extraction & classifier training
-│   ├── evaluation/evaluate_5fold_cv.py   # Stratified 5-fold CV with inner-fold calibration
-│   ├── evaluation/generate_report_card.py# Platform & category scorecard generator
-│   ├── inference/                        # Runtime rule-pairing (cosine >= 0.35) & prediction
-│   └── api/                              # FastAPI backend serving /api/predict & audit reports
-├── frontend/                             # React + Vite interactive compliance dashboard
-└── tests/test_predict.py                 # End-to-end API prediction tests
+│   ├── api/                              # FastAPI server (server.py)
+│   ├── evaluation/                       # 5-fold CV, confusion matrix, and report card scripts
+│   ├── extraction/                       # Government Act & social media policy extractors
+│   ├── filtering/                        # Recall-first filtering & boilerplate removal
+│   ├── inference/                        # Predictor, Gate v2 training, and cosine gate calibration
+│   ├── labeling/                         # Ollama qwen3:8b clause annotation
+│   ├── taxonomy/                         # Taxonomy generation, triage, and consolidation
+│   └── training/                         # Feature extraction, classifier training, and dataset splits
+└── tests/
+    └── test_predict.py                   # FastAPI /api/predict & /api/health integration tests
+```
+
+---
+
+## Setup
+
+### 1. Python Environment
+
+Python **3.9+** is recommended (verified on `Python 3.12.6`). Install Python dependencies from [`requirements.txt`](requirements.txt):
+
+```powershell
+pip install -r requirements.txt
+```
+
+Core dependencies in `requirements.txt`: `pymupdf`, `python-docx`, `pandas`, `fastapi>=0.104.1`, `uvicorn[standard]>=0.24.0`, `pydantic>=2.0.0`, `joblib>=1.3.0`, `scikit-learn>=1.3.0`, `transformers>=4.30.0`, `torch>=2.0.0`, `ollama>=0.1.0`, `sentence-transformers>=2.2.0`.
+
+*(Optional for scanned PDFs: `pillow`, `pytesseract`, and `tesseract-ocr`.)*
+
+### 2. Local LLM (Ollama)
+
+For taxonomy generation and clause labelling stages, install [Ollama](https://ollama.com/) and pull `qwen3:8b`:
+
+```powershell
+ollama pull qwen3:8b
+```
+
+### 3. Frontend
+
+Install Node.js dependencies in [`frontend/`](frontend/):
+
+```powershell
+cd frontend
+npm install
+```
+
+---
+
+## Running
+
+### Offline Pipeline Commands
+
+Run all Python commands from the repository root:
+
+```powershell
+# 1. Extract & filter government acts
+python src/extraction/extract_government_clauses.py --ocr
+python src/filtering/filter_government_clauses.py
+
+# 2. Extract & filter platform policies
+python src/extraction/extract_social_media_clauses.py --ocr
+python src/filtering/filter_social_media_clauses.py
+
+# 3. Label policy clauses (requires Ollama running qwen3:8b)
+python src/labeling/label_policy_clauses.py
+
+# 4. Run 5-fold stratified cross-validation & generate scorecards
+python src/evaluation/evaluate_5fold_cv.py
+python src/evaluation/generate_report_card.py
+
+# 5. Train Gate v2 for /api/predict (excludes 55 INGESTED* rows -> 771 real clauses)
+python -m src.inference.train_gate
+```
+
+### Starting the API Backend
+
+```powershell
+uvicorn src.api.server:app --host 0.0.0.0 --port 8000 --reload
+```
+
+*(Alternatively: `python -m src.api.server`.)*
+
+### Starting the Frontend Dashboard
+
+```powershell
+cd frontend
+npm run dev
+```
+
+### Running Tests
+
+```powershell
+python -m pytest tests/test_predict.py -v
+```
+
+---
+
+## API Reference
+
+All endpoints are served by [`src/api/server.py`](src/api/server.py) on port `8000`.
+
+| Method | Path | Purpose | Example Response Fields |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/rankings` | Returns normalized platform compliance scores | `platform`, `DPDP Act 2023`, `DPDP Rules 2025`, `IT Act 2000`, `final`, `combined_final_pct` |
+| `GET` | `/api/statutory-matrix` | Returns the act-by-act statutory compliance matrix | `Platform`, `dpdp_act`, `dpdp_rules`, `it_act`, `final_pct`, `Combined Final %` |
+| `GET` | `/api/metrics` | Returns classifier evaluation metrics (`models/baseline/eval_test.json`) | `primary_model` (`name`, `architecture`, `accuracy`, `macro_f1`, `per_class_f1`), `baseline` |
+| `POST` | `/api/predict` | Evaluates a policy clause (`clause_text`, optional `app_name`) | `verdict`, `probabilities`, `thresholds` (`compliant`, `partial`), `matched_rule`, `gate`, `model` |
+| `GET` | `/api/health` | Reports background model-loading status | `status` (`loading` \| `ready` \| `error`), `detail` |
+
+---
+
+## Results
+
+- **Gate v2 (Stratified 5-Fold Cross-Validation on 771 real clauses):**
+  Excluding the 55 `INGESTED*` rows from [`corpus/labeled_clauses_bootstrap.csv`](corpus/labeled_clauses_bootstrap.csv) leaves **771 real clauses** (`185` with a statutory rule). In 5-fold stratified CV ([`models/predict_gate_v2.joblib`](models/predict_gate_v2.joblib)), Gate v2 achieves:
+  - **Balanced Accuracy:** `0.7873` (`± 0.0563`)
+  - **ROC-AUC:** `0.8678` (`± 0.0258`)
+  - **Precision / Recall:** `0.5391` (`± 0.0754`) / `0.7946` (`± 0.1034`)
+  *(Compared against the cosine gate baseline on the same 771-clause folds: Balanced Accuracy `0.6272 ± 0.0254`, ROC-AUC `0.6455 ± 0.0322`.)*
+- **Three-Class Classifier & Earlier Label-Leak Note:**
+  An earlier evaluation figure was affected by a label leak (threshold calibration/split leakage). On the current `main` branch, [`reports/cross_validation_report.json`](reports/cross_validation_report.json) reports leak-free inner-CV threshold calibration across all **826 rows** (586 `Not Addressed`, 143 `Partially Compliant`, 97 `Compliant`), not a 771-clause-only subset. No separate 771-clause 3-class CV report or integrity note file is present in [`reports/`](reports/) on `main`.
+
+---
+
+## Limitations
+
+- **Policy text only:** Audits are based strictly on public policy documents, not technical or operational implementation.
+- **Gate dependency on unseen text:** Predictions for new clauses via `/api/predict` depend on Gate v2 (`models/predict_gate_v2.joblib`) to determine whether a clause addresses a statutory rule and to select the candidate mandate.
+- **Excluded hand-written rows:** 55 rows in `corpus/labeled_clauses_bootstrap.csv` with `label_status` starting with `INGESTED` are excluded from the 771-clause real-policy set.
+- **Minority-class scarcity:** The `Compliant` class has relatively few examples (**51** in the 771 real clauses; **97** in the full 826-row corpus).
+
+---
+
+## License & Contributors
+
+- **License:** TODO
+- **Contributors:** TODO
