@@ -17,7 +17,6 @@ An automated statutory compliance auditing system that evaluates public policy d
 
 ## Architecture
 
-> **Note on corpus counts:** Diagram 1 labels the corpus as `826 rows incl. 55 excluded, 771 used`. [`corpus/labeled_clauses_bootstrap.csv`](corpus/labeled_clauses_bootstrap.csv) contains **826 rows** in total: **771 real policy clauses** and **55 hand-written/ingested rows** whose `label_status` starts with `INGESTED` (excluded when training Gate v2 and in clean 771-clause evaluations).
 
 ### 1. Offline Pipeline
 
@@ -34,7 +33,7 @@ flowchart TB
   end
   D --> G
   G --> H[LLM labelling<br/>qwen3:8b, JSON schema]
-  H --> I[Labelled corpus<br/>826 rows incl. 55 excluded, 771 used]
+  H --> I[Labelled corpus<br/>826 clauses, 6 platforms]
   I --> J[Classifier training<br/>MiniLM + 8 features + LR]
   I --> K[Report card<br/>scores per platform and Act]
   J --> L[(context_classifier.joblib)]
